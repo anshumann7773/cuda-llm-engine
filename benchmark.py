@@ -16,18 +16,22 @@ from pathlib import Path
 
 PROMPT = [5 + 37 * i for i in range(256)]       # any 256 tokens do, only the speed matters
 
-# engine: {version: (options of the program, use all CPU cores)}
+# engine: {version: (program and its options, use all CPU cores)}
 VERSIONS = {
     "cpu": {
-        "C++ plain": ("--matmul plain --weights f32", False),
-        "+ SIMD": ("--matmul simd --weights f32", False),
-        "+ tiles": ("--matmul tiled --weights f32", False),
-        "+ all cores": ("--matmul tiled --weights f32", True),
-        "+ bfloat16 weights": ("--matmul tiled --weights bf16", True),
+        "C++ plain": ("engine_cpu --matmul plain --weights f32", False),
+        "+ SIMD": ("engine_cpu --matmul simd --weights f32", False),
+        "+ tiles": ("engine_cpu --matmul tiled --weights f32", False),
+        "+ all cores": ("engine_cpu --matmul tiled --weights f32", True),
+        "+ bfloat16 weights": ("engine_cpu --matmul tiled --weights bf16", True),
     },
     "cuda": {
-        "CUDA, tables by rows": ("--layout rows", True),
-        "CUDA, tables by columns": ("--layout columns", True),
+        "CUDA, tables by rows": ("engine_cuda --layout rows", True),
+        "CUDA, tables by columns": ("engine_cuda --layout columns", True),
+        "+ faster, joined kernels": ("engine_cuda_fast --weights f32 --launches many", True),
+        "+ bfloat16 weights": ("engine_cuda_fast --weights bf16 --launches many", True),
+        "+ INT8 weights": ("engine_cuda_fast --weights int8 --launches many", True),
+        "+ one launch per token": ("engine_cuda_fast --weights int8 --launches one", True),
     },
 }
 COUNT = {"cpu": 24, "cuda": 128}                # tokens to write
@@ -43,11 +47,12 @@ def device_name(engine):
     return subprocess.check_output(command, text=True).strip()
 
 
-def run_program(engine, model, options, all_cores):
+def run_program(engine, model, command, all_cores):
+    program, *options = command.split()
     threads = os.cpu_count() if all_cores else 1
     result = subprocess.run(
-        [f"build/engine_{engine}", model, "--prompt", ",".join(map(str, PROMPT)),
-         "--count", str(COUNT[engine]), "--ignore-eos", "1", *options.split()],
+        [f"build/{program}", model, "--prompt", ",".join(map(str, PROMPT)),
+         "--count", str(COUNT[engine]), "--ignore-eos", "1", *options],
         env={**os.environ, "OMP_NUM_THREADS": str(threads)}, check=True, capture_output=True, text=True)
     return [float(x) for x in re.findall(r"([\d.]+) tokens per second", result.stderr)]
 
@@ -72,8 +77,8 @@ def main():
     args = parser.parse_args()
     engine, binary = args.engine, Path(args.model, "model.bin")
 
-    jobs = {name: lambda o=options, a=all_cores: run_program(engine, binary, o, a)
-            for name, (options, all_cores) in VERSIONS[engine].items()}
+    jobs = {name: lambda c=command, a=all_cores: run_program(engine, binary, c, a)
+            for name, (command, all_cores) in VERSIONS[engine].items()}
     if engine == "cpu":
         jobs = {"NumPy": lambda: run_numpy(args.model, COUNT["cpu"]), **jobs}
 

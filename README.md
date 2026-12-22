@@ -11,7 +11,7 @@ It runs [SmolLM2](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct), a
 | 1. Reference | the whole model in NumPy, checked against PyTorch | done |
 | 2. C++ | the same engine on the CPU, with its own matrix multiply | done |
 | 3. CUDA | every operation as a GPU kernel, KV cache in GPU memory | done |
-| 4. Faster CUDA | joined kernels, FP16, INT8 weights, each speedup measured | planned |
+| 4. Faster CUDA | better kernels, bfloat16 and INT8 weights, one launch per token | done |
 | 5. Comparison | against PyTorch on the same GPU, with a roofline for the memory limit | planned |
 
 ## Results so far
@@ -21,13 +21,15 @@ It runs [SmolLM2](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct), a
 | NumPy, 4 cores | 388 | 22 |
 | C++ plain, 1 core | 14 | 4.8 |
 | C++ with SIMD, tiles, bfloat16 weights, 4 cores | 397 | 53 |
-| CUDA, weights stored by rows | 274 | 33 |
-| **CUDA, weights stored by columns** | **2,221** | **123** |
+| CUDA, weights stored by rows | 273 | 33 |
+| CUDA, weights stored by columns | 2,209 | 122 |
+| **CUDA with faster kernels, INT8 weights, one launch per token** | **10,740** | **530** |
 
 SmolLM2-135M, median of 3 runs. CPU: a cloud machine with 4 cores of an Intel Xeon at 2.1 GHz. GPU: Tesla T4 in Google Colab.
 
 - [What each CPU step brings, and why memory sets the limit](docs/02-the-cpp-engine.md)
-- [Why the order of the weights matters so much on a GPU](docs/03-the-first-cuda-version.md#rows-or-columns). This version reaches 27% of what the T4's memory allows, so there is room for stage 4.
+- [Why the order of the weights matters so much on a GPU](docs/03-the-first-cuda-version.md#rows-or-columns). 
+- [How the fast version got 4 times faster](docs/04-the-fast-cuda-version.md), and what INT8 costs: perplexity 16.16 instead of 16.11
 
 ## Run it
 
@@ -42,7 +44,7 @@ python generate.py "What is gravity?" --engine cpp                  # C++
 python benchmark.py                                                 # about a minute
 ```
 
-**On a free GPU:** open [notebooks/colab.ipynb](https://colab.research.google.com/github/anshumann7773/cuda-llm-engine/blob/main/notebooks/colab.ipynb) in Colab, choose a T4 runtime, then *Runtime > Run all*. On your own NVIDIA GPU, use `make cuda` and `--engine cuda`.
+**On a free GPU:** open [notebooks/colab.ipynb](https://colab.research.google.com/github/anshumann7773/cuda-llm-engine/blob/main/notebooks/colab.ipynb) in Colab, choose a T4 runtime, then *Runtime > Run all*. On your own NVIDIA GPU, use `make cuda` and `--engine cuda` or `--engine cuda-fast`.
 
 `python -m pytest` checks everything and needs no download.
 
@@ -63,6 +65,8 @@ engine/weights.py    reads the model file without any library
 src/engine_cpu.cpp   the model in C++
 src/engine_cuda.cu   the model on the GPU
 src/kernels.h        the GPU kernels
+src/engine_cuda_fast.cu, kernels_fast.h, kernel_token.h, weight_formats.h
+                     the fast version
 src/matmul.h         three versions of the matrix multiply
 src/simd.h           vectors of floats and bfloat16
 src/model_file.h     loads model.bin

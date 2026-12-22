@@ -21,7 +21,7 @@ HEADERS := $(wildcard src/*.h)
 
 .PHONY: cpu cuda check clean
 cpu: build/engine_cpu build/bandwidth_cpu
-cuda: build/engine_cuda build/bandwidth_cuda
+cuda: $(patsubst src/%.cu,build/%,$(wildcard src/*.cu))
 
 build/%: src/%.cpp $(HEADERS) Makefile
 	@mkdir -p build
