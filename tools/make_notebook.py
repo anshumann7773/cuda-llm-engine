@@ -43,6 +43,15 @@ set -e
 cd /content/cuda-llm-engine
 python benchmark.py --engine cuda
 cat results/benchmark_cuda.json"""),
+    ("markdown", """## 5. Compare with PyTorch
+
+This needs an older `tokenizers` than the engine, so it comes last."""),
+    ("code", """%%bash
+set -e
+cd /content/cuda-llm-engine
+pip install -q "tokenizers<0.24"
+python benchmark_pytorch.py
+cat results/benchmark_pytorch.json"""),
 ]
 
 

@@ -2,32 +2,36 @@
   "device": "Tesla T4",
   "cpu_cores": 2,
   "runs": 3,
-  "memory_gb_per_s": 241.1,
+  "memory_gb_per_s": 241.2,
   "model_gb_bf16": 0.269,
   "tokens_per_second": {
     "CUDA, tables by rows": {
-      "reading": 272.8,
+      "reading": 273.0,
       "writing": 33.1
     },
     "CUDA, tables by columns": {
-      "reading": 2208.5,
-      "writing": 122.2
+      "reading": 2160.5,
+      "writing": 122.1
     },
     "+ faster, joined kernels": {
-      "reading": 4440.8,
-      "writing": 201.2
+      "reading": 6232.2,
+      "writing": 205.8
     },
     "+ bfloat16 weights": {
-      "reading": 10941.9,
-      "writing": 290.7
+      "reading": 10980.7,
+      "writing": 292.4
     },
     "+ INT8 weights": {
-      "reading": 8098.5,
-      "writing": 326.0
+      "reading": 10815.5,
+      "writing": 342.0
     },
     "+ one launch per token": {
-      "reading": 10739.7,
-      "writing": 529.8
+      "reading": 10777.8,
+      "writing": 524.9
+    },
+    "same with bfloat16 weights": {
+      "reading": 11035.3,
+      "writing": 417.3
     }
   }
 }

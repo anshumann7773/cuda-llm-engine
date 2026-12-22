@@ -28,7 +28,7 @@ Tokens per second on a Tesla T4, median of 3 runs:
 | **+ one launch per token** | **10,740** | **530** |
 | Gain | 4.9× | 4.3× |
 
-Reading 256 tokens takes only about 25 ms, so its speed varies a lot between runs. The last two rows use the same code for reading, and the difference between them is noise. Writing is steadier.
+Reading 256 tokens takes only about 25 ms, so its speed varies a lot between runs. The last two rows use the same code for reading, and the difference between them is noise. Writing is steadier. The numbers in the README come from a later run and differ a little.
 
 ## Step 1: enough threads to keep the memory busy
 
@@ -78,7 +78,7 @@ So `compute_token` is a single kernel for the whole token. One block runs on eac
 
 The INT8 weights take 134 MB and the memory reads 241 GB/s, so the limit is about 1,790 tokens per second. We reach 530, or **30%**.
 
-That is the same share as the first version had, but of a limit that is 4 times higher. One token now takes 1.9 ms, and reading the weights would take 0.6 ms. The rest is probably waiting: the kernel has 152 barriers across the GPU, and more inside every block. I have not measured how it splits up. A larger model would get closer to the limit, because it has more weights to read between the barriers.
+That is the same share as the first version had, but of a limit that is 4 times higher. One token now takes 1.9 ms, and reading the weights would take 0.6 ms. [Part 5](05-against-pytorch.md#where-does-the-rest-of-the-time-go) looks for the rest. A larger model would get closer to the limit, because it has more weights to read between the barriers.
 
 ## How it is checked
 

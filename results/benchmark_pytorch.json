@@ -1,0 +1,19 @@
+{
+  "device": "Tesla T4",
+  "torch": "2.14.1+cu130",
+  "runs": 3,
+  "tokens_per_second": {
+    "PyTorch, float32": {
+      "reading": 5348.9,
+      "writing": 27.3
+    },
+    "PyTorch, float16": {
+      "reading": 6530.5,
+      "writing": 25.6
+    },
+    "PyTorch, float16, compiled": {
+      "reading": 3716.4,
+      "writing": 268.3
+    }
+  }
+}

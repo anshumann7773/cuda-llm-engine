@@ -32,6 +32,7 @@ VERSIONS = {
         "+ bfloat16 weights": ("engine_cuda_fast --weights bf16 --launches many", True),
         "+ INT8 weights": ("engine_cuda_fast --weights int8 --launches many", True),
         "+ one launch per token": ("engine_cuda_fast --weights int8 --launches one", True),
+        "same with bfloat16 weights": ("engine_cuda_fast --weights bf16 --launches one", True),
     },
 }
 COUNT = {"cpu": 24, "cuda": 128}                # tokens to write
@@ -95,11 +96,11 @@ def main():
               "memory_gb_per_s": statistics.median(bandwidth),
               "model_gb_bf16": round(binary.stat().st_size / 1e9, 3), "tokens_per_second": {}}
     print(f"{result['device']}, memory {result['memory_gb_per_s']:.1f} GB/s")
-    print(f"{'':26}{'reading':>10}{'writing':>10}   tokens per second")
+    print(f"{'':28}{'reading':>10}{'writing':>10}   tokens per second")
     for name, runs in speeds.items():
         reading, writing = (round(statistics.median(column), 1) for column in zip(*runs))
         result["tokens_per_second"][name] = {"reading": reading, "writing": writing}
-        print(f"{name:26}{reading:10.1f}{writing:10.1f}")
+        print(f"{name:28}{reading:10.1f}{writing:10.1f}")
     Path("results").mkdir(exist_ok=True)
     Path(f"results/benchmark_{engine}.json").write_text(json.dumps(result, indent=2) + "\n")
 

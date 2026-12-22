@@ -12,9 +12,13 @@ It runs [SmolLM2](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct), a
 | 2. C++ | the same engine on the CPU, with its own matrix multiply | done |
 | 3. CUDA | every operation as a GPU kernel, KV cache in GPU memory | done |
 | 4. Faster CUDA | better kernels, bfloat16 and INT8 weights, one launch per token | done |
-| 5. Comparison | against PyTorch on the same GPU, with a roofline for the memory limit | planned |
+| 5. Comparison | against PyTorch on the same GPU, and against the limit of the memory | done |
 
-## Results so far
+## Results
+
+![Writing speed of each version and of PyTorch on a Tesla T4](docs/speed.svg)
+
+On the same Tesla T4, this engine writes **1.6 times as fast as PyTorch's compiled mode** with 16-bit weights, and 2 times as fast with INT8 weights. PyTorch without compiling reaches 27 tokens per second. [What this comparison does and does not show](docs/05-against-pytorch.md)
 
 | Tokens per second | Reading a prompt | Writing |
 |---|---|---|
@@ -22,13 +26,16 @@ It runs [SmolLM2](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct), a
 | C++ plain, 1 core | 14 | 4.8 |
 | C++ with SIMD, tiles, bfloat16 weights, 4 cores | 397 | 53 |
 | CUDA, weights stored by rows | 273 | 33 |
-| CUDA, weights stored by columns | 2,209 | 122 |
-| **CUDA with faster kernels, INT8 weights, one launch per token** | **10,740** | **530** |
+| CUDA, weights stored by columns | 2,161 | 122 |
+| CUDA with faster kernels, bfloat16 weights, one launch per token | 11,035 | 417 |
+| **The same with INT8 weights** | **10,778** | **525** |
+| PyTorch 2.14, float16 | 6,531 | 26 |
+| PyTorch 2.14, float16, compiled for writing | | 268 |
 
 SmolLM2-135M, median of 3 runs. CPU: a cloud machine with 4 cores of an Intel Xeon at 2.1 GHz. GPU: Tesla T4 in Google Colab.
 
 - [What each CPU step brings, and why memory sets the limit](docs/02-the-cpp-engine.md)
-- [Why the order of the weights matters so much on a GPU](docs/03-the-first-cuda-version.md#rows-or-columns). 
+- [Why the order of the weights matters so much on a GPU](docs/03-the-first-cuda-version.md#rows-or-columns)
 - [How the fast version got 4 times faster](docs/04-the-fast-cuda-version.md), and what INT8 costs: perplexity 16.16 instead of 16.11
 
 ## Run it
@@ -67,12 +74,15 @@ src/engine_cuda.cu   the model on the GPU
 src/kernels.h        the GPU kernels
 src/engine_cuda_fast.cu, kernels_fast.h, kernel_token.h, weight_formats.h
                      the fast version
+src/bandwidth_*, barrier_cuda.cu
+                     measure the memory and the barrier
 src/matmul.h         three versions of the matrix multiply
 src/simd.h           vectors of floats and bfloat16
 src/model_file.h     loads model.bin
 src/cli.h            command line and writing loop
 generate.py          ask the model a question
 benchmark.py         measures every version
+benchmark_pytorch.py measures PyTorch in the same way
 docs/                explanations in simple words, with questions
 tests/  tools/  results/  notebooks/
 ```
