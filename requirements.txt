@@ -1,0 +1,4 @@
+numpy
+tokenizers
+huggingface_hub
+pytest
