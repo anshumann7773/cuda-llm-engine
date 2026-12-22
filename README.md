@@ -10,7 +10,7 @@ It runs [SmolLM2](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct), a
 |---|---|---|
 | 1. Reference | the whole model in NumPy, checked against PyTorch | done |
 | 2. C++ | the same engine on the CPU, with its own matrix multiply | done |
-| 3. CUDA | every operation as a GPU kernel, KV cache in GPU memory | written, speed not measured yet |
+| 3. CUDA | every operation as a GPU kernel, KV cache in GPU memory | done |
 | 4. Faster CUDA | joined kernels, FP16, INT8 weights, each speedup measured | planned |
 | 5. Comparison | against PyTorch on the same GPU, with a roofline for the memory limit | planned |
 
@@ -20,9 +20,14 @@ It runs [SmolLM2](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct), a
 |---|---|---|
 | NumPy, 4 cores | 388 | 22 |
 | C++ plain, 1 core | 14 | 4.8 |
-| **C++ with SIMD, tiles, bfloat16 weights, 4 cores** | **397** | **53** |
+| C++ with SIMD, tiles, bfloat16 weights, 4 cores | 397 | 53 |
+| CUDA, weights stored by rows | 274 | 33 |
+| **CUDA, weights stored by columns** | **2,221** | **123** |
 
-SmolLM2-135M on a cloud machine with 4 cores of an Intel Xeon at 2.1 GHz, median of 3 runs. [What each step brings, and why memory sets the limit](docs/02-the-cpp-engine.md).
+SmolLM2-135M, median of 3 runs. CPU: a cloud machine with 4 cores of an Intel Xeon at 2.1 GHz. GPU: Tesla T4 in Google Colab.
+
+- [What each CPU step brings, and why memory sets the limit](docs/02-the-cpp-engine.md)
+- [Why the order of the weights matters so much on a GPU](docs/03-the-first-cuda-version.md#rows-or-columns). This version reaches 27% of what the T4's memory allows, so there is room for stage 4.
 
 ## Run it
 

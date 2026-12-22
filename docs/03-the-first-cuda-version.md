@@ -2,7 +2,7 @@
 
 The same model again, now on the GPU. Every step of the model is one *kernel*, a function that thousands of GPU threads run at the same time. The kernels are in [kernels.h](../src/kernels.h), and [engine_cuda.cu](../src/engine_cuda.cu) starts them in the right order.
 
-This version is meant to be easy to read. Making it fast comes next. Its speed on a real GPU has not been measured yet.
+This version is meant to be easy to read. Making it fast comes next.
 
 ## Threads and blocks
 
@@ -38,7 +38,21 @@ In `matmul`, thread 0 works on row 0, thread 1 on row 1, and so on. At any momen
 - **Table stored by rows** (as in the file): their numbers are 576 places apart. Every thread needs its own piece of memory and uses 4 bytes of it at a time. The rest is only useful later, if it is still in the GPU's small cache.
 - **Table stored by columns:** their numbers are neighbours. One piece serves all 32 threads.
 
-The arithmetic is the same and only the order of the numbers in memory changes. `--layout rows` and `--layout columns` let us measure the difference. On a CPU, rows were the right choice, because there one core reads a whole row by itself.
+The arithmetic is the same and only the order of the numbers in memory changes. On a Tesla T4, in tokens per second (median of 3 runs):
+
+| Tables stored | Reading a prompt | Writing |
+|---|---|---|
+| by rows | 274 | 33 |
+| by columns | **2,221** | **123** |
+| Gain | 8.1× | 3.7× |
+
+On a CPU, rows were the right choice, because there one core reads a whole row by itself.
+
+## How far is it from the limit?
+
+As in [part 2](02-the-cpp-engine.md#the-limit-memory), writing a token means reading all weights once. We measured 240.9 GB/s for the T4's memory, and the float32 weights take 538 MB. That allows 448 tokens per second. We reach 123, which is **27%** of the limit.
+
+So memory is not what holds this version back. One token takes 8.1 ms, and the weights alone could be read in 2.2 ms. My guess is that starting 573 small kernels per token costs a lot of the rest. The next stage begins by measuring that.
 
 ## What stays on the CPU
 

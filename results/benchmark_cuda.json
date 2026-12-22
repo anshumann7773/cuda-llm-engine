@@ -1,0 +1,17 @@
+{
+  "device": "Tesla T4",
+  "cpu_cores": 2,
+  "runs": 3,
+  "memory_gb_per_s": 240.9,
+  "model_gb_bf16": 0.269,
+  "tokens_per_second": {
+    "CUDA, tables by rows": {
+      "reading": 273.8,
+      "writing": 33.1
+    },
+    "CUDA, tables by columns": {
+      "reading": 2221.0,
+      "writing": 122.9
+    }
+  }
+}
