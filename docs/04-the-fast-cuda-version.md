@@ -40,7 +40,7 @@ An answer from memory takes a long time to arrive. The memory is only fully used
 |---|---|---|---|---|---|
 | Tokens per second, float32 | 131 | 178 | 213 | 226 | 226 |
 
-*(One run each.)*
+*(One run each.)* [Part 7](07-guessing-ahead.md#making-the-check-fast) makes this kernel faster for 2 to 8 tokens.
 
 This step also joins kernels: q, k and v are computed by one multiplication, gate and up by another, and the whole attention is one kernel. A layer needs 9 launches and not 19.
 
@@ -78,7 +78,7 @@ So `compute_token` is a single kernel for the whole token. One block runs on eac
 
 The INT8 weights take 134 MB and the memory reads 241 GB/s, so the limit is about 1,790 tokens per second. We reach 530, or **30%**.
 
-That is the same share as the first version had, but of a limit that is 4 times higher. One token now takes 1.9 ms, and reading the weights would take 0.6 ms. [Part 5](05-against-pytorch.md#where-does-the-rest-of-the-time-go) looks for the rest. A larger model would get closer to the limit, because it has more weights to read between the barriers.
+That is the same share as the first version had, but of a limit that is 4 times higher. One token now takes 1.9 ms, and reading the weights would take 0.6 ms. [Part 5](05-against-pytorch.md#where-does-the-rest-of-the-time-go) looks for the rest. A larger model gets closer to the limit, because it has more weights to read between the barriers: SmolLM2-1.7B reaches 80% ([part 7](07-guessing-ahead.md)).
 
 ## How it is checked
 

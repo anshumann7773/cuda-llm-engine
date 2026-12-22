@@ -8,15 +8,15 @@ With one user, the GPU spends most of its time waiting. A step for 64 tokens tak
 
 | Users answered at once | Tokens per second, all together | Time between two tokens of one user |
 |---|---|---|
-| 1 | 351 | 2.7 ms |
-| 4 | 699 | 5.4 ms |
-| 16 | 1,583 | 8.3 ms |
-| 64 | 2,538 | 17.2 ms |
-| **128** | **2,810** | 24.8 ms |
+| 1 | 361 | 2.6 ms |
+| 4 | 928 | 4.0 ms |
+| 16 | 1,993 | 6.3 ms |
+| 64 | 2,904 | 14.6 ms |
+| **128** | **3,147** | 21.6 ms |
 
 ![Tokens per second for all users together](users.svg)
 
-That is **8 times** as much as the same program with one slot. The kernel with one launch per token from part 4 is faster for a single user. Against that one, I estimate about 6 times. The price is that each user gets their answer more slowly, but 25 ms per token is still much faster than anyone reads.
+That is **almost 9 times** as much as the same program with one slot. The kernel with one launch per token from part 4 is faster for a single user. Against that one, I estimate about 6 times. The price is that each user gets their answer more slowly, but 22 ms per token is still much faster than anyone reads.
 
 Every one of the 128 answers was the same as when that user was alone.
 
@@ -24,9 +24,9 @@ On a real server, people do not arrive together. With 64 slots and random arriva
 
 | New users per second | First token after (median) | 95% of users within |
 |---|---|---|
-| 5 | 21 ms | 35 ms |
-| 15 | 33 ms | 73 ms |
-| 25 | 93 ms | 713 ms |
+| 5 | 19 ms | 29 ms |
+| 15 | 29 ms | 57 ms |
+| 25 | 55 ms | 314 ms |
 
 At 25 users per second, this T4 is close to its limit, and some users have to wait in a queue.
 
@@ -43,23 +43,26 @@ At 25 users per second, this T4 is close to its limit, and some users have to wa
 
 | Slots | Static | Continuous |
 |---|---|---|
-| 4 | 562 | 699 |
-| 16 | 1,288 | 1,583 |
-| 64 | 2,359 | 2,538 |
+| 4 | 751 | 928 |
+| 16 | 1,606 | 1,993 |
+| 64 | 2,752 | 2,904 |
 
-With 64 slots there are only two groups here, so little time is lost by waiting. New users benefit more: with 64 slots, half of them have their first token after 1.1 s instead of 4.1 s.
+With 64 slots there are only two groups here, so little time is lost by waiting. New users benefit more: with 64 slots, half of them have their first token after 1.0 s instead of 3.5 s.
 
 ## Making it fast
 
-The first version reached 1,892 tokens per second with 64 slots, and 8 users were hardly better off than one. The profile showed that multiplications took 73 to 85% of the time. So I timed every kernel for every table size. Milliseconds for one multiplication with a 576 x 1536 table:
+The first version reached 1,892 tokens per second with 64 slots, and 8 users were hardly better off than one. The profile showed that multiplications took 73 to 85% of the time. So I timed the two kernels for every table size. Milliseconds for one multiplication with a 576 x 1536 table:
 
-| Tokens | `matmul_few` | `matmul_tiled`, 64 rows | `matmul_tiled`, 16 rows |
-|---|---|---|---|
-| 8 | **0.033** | 0.143 | 0.062 |
-| 64 | 0.098 | 0.168 | **0.080** |
-| 256 | 0.361 | **0.183** | 0.302 |
+| Tokens | `matmul_few` | `matmul_tiled` |
+|---|---|---|
+| 8 | **0.023** | |
+| 16 | **0.023** | 0.152 |
+| 64 | **0.047** | 0.163 |
+| 128 | **0.092** | 0.173 |
 
-No kernel is best everywhere. The tiled kernel from part 4 was made for prompts of 256 tokens. With only 9 blocks for a table of 576 rows, most of the T4's 40 processors had nothing to do. Now `multiply()` in [fast_engine.h](../src/fast_engine.h) picks the kernel by the number of tokens and rows.
+The tiled kernel from part 4 was made for prompts of 256 tokens. With only 9 blocks for a table of 576 rows, most of the T4's 40 processors have nothing to do. For the largest table, with 49,152 rows, it wins from about 48 tokens on. So `multiply()` in [fast_engine.h](../src/fast_engine.h) picks the kernel by the number of tokens and rows.
+
+`matmul_few` is this fast only since [part 7](07-guessing-ahead.md#making-the-check-fast). Before that, 64 slots reached 2,538 tokens per second and 128 slots 2,810.
 
 The attention changed too. In this model, 3 heads share the same keys and values. One block now computes all 3, so it loads the keys once and not 3 times.
 
@@ -68,7 +71,7 @@ The attention changed too. In this model, 3 heads share the same keys and values
 - It always picks the most likely token, and the users come from a file. A real server also needs a network interface.
 - I did not compare it with vLLM or TensorRT-LLM, which are made for this job.
 - Room for the longest text is reserved for every slot. vLLM divides the cache into pages, which wastes much less.
-- Speeds vary by 5 to 10% between runs. In the session of this page, the single-user kernel reached 500 tokens per second, and not the 525 of part 5.
+- Speeds vary by 5 to 10% between runs. In the session of this page, the single-user kernel reached 522 tokens per second, and 525 in part 5.
 
 ## Test yourself
 

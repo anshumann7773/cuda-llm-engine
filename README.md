@@ -14,6 +14,7 @@ It runs [SmolLM2](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct), a
 | 4. Faster CUDA | better kernels, bfloat16 and INT8 weights, one launch per token | done |
 | 5. Comparison | against PyTorch on the same GPU, and against the limit of the memory | done |
 | 6. Many users | answers up to 128 users at once, new ones join while others are being answered | done |
+| 7. Guessing ahead | a small model guesses tokens, a 12 times larger one checks them together | done |
 
 ## Results
 
@@ -21,11 +22,13 @@ It runs [SmolLM2](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct), a
 
 On the same Tesla T4, this engine writes **1.6 times as fast as PyTorch's compiled mode** with 16-bit weights, and 2 times as fast with INT8 weights. PyTorch without compiling reaches 27 tokens per second. [What this comparison does and does not show](docs/05-against-pytorch.md)
 
-**Many users at once:** with 128 users, the same T4 writes 2,810 tokens per second in total, 8 times as many as the same program answering them one by one, and about 6 times as many as the fastest version for one user. Every answer stays the same. [How it works](docs/06-many-users-at-once.md)
+**Many users at once:** with 128 users, the same T4 writes 3,147 tokens per second in total, almost 9 times as many as the same program answering them one by one, and about 6 times as many as the fastest version for one user. Every answer stays the same. [How it works](docs/06-many-users-at-once.md)
 
 ![Tokens per second for all users together](docs/users.svg)
 
-One user:
+**Guessing ahead:** SmolLM2-1.7B writes 113 tokens per second, which is 80% of what the memory allows. When the small model guesses for it, it writes 130, and 165 if the answer repeats much of the question. The answers stay the same. [How it works](docs/07-guessing-ahead.md)
+
+One user, small model:
 
 | Tokens per second | Reading a prompt | Writing |
 |---|---|---|
@@ -69,6 +72,7 @@ python benchmark.py                                                 # about a mi
 - Reading a text in one go and token by token has to give the same scores, which tests the KV cache.
 - Every version of the C++ and CUDA engines has to match PyTorch's answers too.
 - With many users at once, everyone has to get the same answer as when asking alone.
+- Wrong guesses may never change an answer, so one test guesses with a model whose weights are scrambled.
 - The CUDA kernels also run without a GPU, using a small stand-in for CUDA ([tests/fake_cuda](tests/fake_cuda/cuda_runtime.h)), with their threads in both orders.
 
 ## Project layout
@@ -84,6 +88,8 @@ src/engine_cuda_fast.cu, fast_engine.h, kernels_fast.h, kernel_token.h, weight_f
                      the fast version
 src/server_cuda.cu, scheduler.h
                      many users at once
+src/speculate_cuda.cu, speculative.h
+                     guesses tokens ahead and checks them together
 src/bandwidth_*, barrier_cuda.cu
                      measure the memory and the barrier
 src/matmul.h         three versions of the matrix multiply
@@ -93,6 +99,8 @@ src/cli.h            command line and writing loop
 generate.py          ask the model a question
 benchmark.py         measures every version
 benchmark_server.py  measures many users at once
+benchmark_speculative.py
+                     measures speculative decoding
 benchmark_pytorch.py measures PyTorch in the same way
 docs/                explanations in simple words, with questions
 tests/  tools/  results/  notebooks/

@@ -53,8 +53,21 @@ struct Options {
             if (i + 1 == argc) fail(std::string(argv[i]) + " needs a value");
             values[argv[i]] = argv[i + 1];
         }
-        std::stringstream list(values["--prompt"]);
-        for (std::string item; std::getline(list, item, ',');) prompt.push_back(to_int(item));
+        const std::vector<std::vector<int>> all = prompts();
+        if (!all.empty()) prompt = all[0];
+    }
+
+    // Several prompts can be given, with ; between them.
+    std::vector<std::vector<int>> prompts() const {
+        std::vector<std::vector<int>> result;
+        std::stringstream list(values.at("--prompt"));
+        for (std::string part; std::getline(list, part, ';');) {
+            std::stringstream numbers(part);
+            result.emplace_back();
+            for (std::string item; std::getline(numbers, item, ',');) result.back().push_back(to_int(item));
+            if (result.back().empty()) fail("--prompt has an empty part");
+        }
+        return result;
     }
 
     const std::string& operator[](const std::string& name) const { return values.at(name); }

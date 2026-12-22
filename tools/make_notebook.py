@@ -50,7 +50,16 @@ cat results/benchmark_cuda.json"""),
 set -e
 cd /content/cuda-llm-engine
 python benchmark_server.py"""),
-    ("markdown", """## 6. Compare with PyTorch
+    ("markdown", """## 6. Guess ahead with a larger model
+
+Speculative decoding: SmolLM2-1.7B (a download of 3.4 GB) checks the guesses of the small model. This takes about 10 minutes."""),
+    ("code", """%%bash
+set -e
+cd /content/cuda-llm-engine
+python tools/download_model.py SmolLM2-1.7B-Instruct
+python tools/export_model.py models/SmolLM2-1.7B-Instruct
+python benchmark_speculative.py"""),
+    ("markdown", """## 7. Compare with PyTorch
 
 This needs an older `tokenizers` than the engine, so it comes last."""),
     ("code", """%%bash

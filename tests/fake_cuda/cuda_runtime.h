@@ -28,6 +28,10 @@
 #define __shared__ static thread_local
 #define WAIT_A_MOMENT() sched_yield()
 
+struct alignas(16) float4 {
+    float x, y, z, w;
+};
+
 struct dim3 {
     unsigned x, y, z;
     dim3(unsigned x = 1, unsigned y = 1, unsigned z = 1) : x(x), y(y), z(z) {}

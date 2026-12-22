@@ -8,6 +8,7 @@
 #include "weight_formats.h"
 
 constexpr int GROUP = 32;               // threads that move in step (a "warp")
+constexpr int FEW = 8;                  // most tokens per block in matmul_few
 constexpr int TILE = 64;                // tokens and rows per block in matmul_tiled
 constexpr int STEP = 32;                // columns that it works on at a time
 constexpr int TILE_THREADS = 256;
@@ -25,97 +26,98 @@ __global__ void embed_packed(float* x, const uint32_t* words, const float* scale
 
 // A few tokens: y[t][r] = sum over i of x[t][i] * w[r][i], or += if `add` is set.
 //
-// A block computes 32 rows for TOKENS tokens. Its 8 groups of threads split the
+// A block computes 32 * EACH rows for TOKENS tokens. Its 8 groups of threads split the
 // columns between them and add their parts together at the end. With one thread per
 // row, as in kernels.h, most of the time goes into waiting for memory.
-template <class Format, int TOKENS>
+//
+// Every thread loads 4 columns of x at once and uses them for EACH rows. Loading each
+// number alone took longer than the multiplications. The unrolled loop starts several
+// loads before it needs the first one, unless that would take too many registers.
+template <class Format, int TOKENS, int EACH>
 __global__ void matmul_few(float* y, const float* x, const uint32_t* words, const float* scales,
                            int n, int rows, int columns, bool add) {
-    __shared__ float parts[TOKENS][THREADS];
-    constexpr int GROUPS = THREADS / GROUP;
-    const int me = threadIdx.x, group = me / GROUP, row = blockIdx.x * GROUP + me % GROUP;
-    const int first = blockIdx.y * TOKENS, tokens = n - first < TOKENS ? n - first : TOKENS;
-    x += size_t(first) * columns;
-    float totals[TOKENS] = {};
-    if (row < rows)
-        for (int j = group; j < columns / Format::PER_WORD; j += GROUPS) {
-            const uint32_t word = words[size_t(j) * rows + row];
-            for (int k = 0; k < Format::PER_WORD; ++k) {
-                const float weight = Format::get(word, k);
-                for (int t = 0; t < TOKENS; ++t)
-                    if (t < tokens) totals[t] += x[size_t(t) * columns + j * Format::PER_WORD + k] * weight;
+    constexpr int GROUPS = THREADS / GROUP, UNROLL = TOKENS * EACH > 10 ? 1 : 4;
+    constexpr int WORDS = 4 / Format::PER_WORD;             // words with the weights of 4 columns
+    __shared__ float parts[EACH][TOKENS][THREADS];
+    const int me = threadIdx.x, group = me / GROUP;
+    const int first_row = blockIdx.x * GROUP * EACH + me % GROUP, first = blockIdx.y * TOKENS;
+    x += size_t(first) * columns;           // there is room for full blocks, also after the last token
+    float totals[EACH][TOKENS] = {};
+#pragma unroll UNROLL
+    for (int i = group * 4; i < columns; i += GROUPS * 4) {
+        float4 input[TOKENS];
+        for (int t = 0; t < TOKENS; ++t)
+            input[t] = *reinterpret_cast<const float4*>(x + size_t(t) * columns + i);
+        for (int e = 0; e < EACH; ++e) {
+            const int row = first_row + e * GROUP;
+            if (row >= rows) continue;
+            float w[4];
+            for (int j = 0; j < WORDS; ++j) {
+                const uint32_t word = words[size_t(i / 4 * WORDS + j) * rows + row];
+                for (int k = 0; k < Format::PER_WORD; ++k) w[j * Format::PER_WORD + k] = Format::get(word, k);
             }
+            for (int t = 0; t < TOKENS; ++t)
+                totals[e][t] += input[t].x * w[0] + input[t].y * w[1] + input[t].z * w[2] + input[t].w * w[3];
         }
-    for (int t = 0; t < TOKENS; ++t) parts[t][me] = totals[t];
+    }
+    for (int e = 0; e < EACH; ++e)
+        for (int t = 0; t < TOKENS; ++t) parts[e][t][me] = totals[e][t];
     __syncthreads();
-    if (group > 0 || row >= rows) return;
-    for (int t = 0; t < tokens; ++t) {
-        float total = 0;
-        for (int g = 0; g < GROUPS; ++g) total += parts[t][g * GROUP + me];
-        total *= scales[row];
-        float* out = y + size_t(first + t) * rows + row;
-        *out = add ? *out + total : total;
+    if (group > 0) return;
+    for (int e = 0; e < EACH; ++e) {
+        const int row = first_row + e * GROUP;
+        for (int t = 0; t < TOKENS && first + t < n && row < rows; ++t) {
+            float total = 0;
+            for (int g = 0; g < GROUPS; ++g) total += parts[e][t][g * GROUP + me];
+            total *= scales[row];
+            float* out = y + size_t(first + t) * rows + row;
+            *out = add ? *out + total : total;
+        }
     }
 }
 
 // Many tokens: y[t][r] = sum over i of x[t][i] * w[r][i], or += if `add` is set.
 //
-// A block computes 64 tokens x ROWS rows. It copies 32 columns of x and w into shared
+// A block computes 64 tokens x 64 rows. It copies 32 columns of x and w into shared
 // memory, multiplies them, and goes on with the next 32 columns. Every thread is
 // responsible for 4 tokens x 4 rows, so each number that it loads from shared memory
 // is used 4 times. This is the same idea as the tiles in matmul.h.
-//
-// With 64 rows, all threads work on the same columns. With 16 rows, there are 4 teams
-// of threads with different columns, which add their parts together at the end. That
-// gives 4 times as many blocks, so that a small table still keeps the whole GPU busy.
-template <class Format, int ROWS>
+template <class Format>
 __global__ void matmul_tiled(float* y, const float* x, const uint32_t* words, const float* scales,
                              int n, int rows, int columns, bool add) {
-    constexpr int EACH = 4, TEAMS = TILE / ROWS, TEAM = TILE_THREADS / TEAMS;
+    constexpr int EACH = 4, SIDE = TILE / EACH;             // SIDE x SIDE threads
     constexpr int WORDS = STEP / Format::PER_WORD;
-    __shared__ float inputs[TEAMS][TILE * STEP];            // [team][token][column]
-    __shared__ uint32_t weights[TEAMS][WORDS * ROWS];       // [team][word][row]
-    const int me = threadIdx.x % TEAM, team = threadIdx.x / TEAM;
-    const int first_row = blockIdx.x * ROWS, first_token = blockIdx.y * TILE;
-    const int my_rows = me % (ROWS / EACH) * EACH, my_tokens = me / (ROWS / EACH) * EACH;
+    __shared__ float inputs[TILE * STEP];                   // [token][column]
+    __shared__ uint32_t weights[WORDS * TILE];              // [word][row]
+    const int me = threadIdx.x;
+    const int first_row = blockIdx.x * TILE, first_token = blockIdx.y * TILE;
+    const int my_rows = me % SIDE * EACH, my_tokens = me / SIDE * EACH;
     float totals[EACH][EACH] = {};
 
-    for (int start = 0; start < columns; start += TEAMS * STEP) {
-        const int first = start + team * STEP;
-        for (int k = me; k < TILE * STEP; k += TEAM) {
+    for (int first = 0; first < columns; first += STEP) {
+        for (int k = me; k < TILE * STEP; k += TILE_THREADS) {
             const int token = first_token + k / STEP, column = first + k % STEP;
-            inputs[team][k] = token < n && column < columns ? x[size_t(token) * columns + column] : 0;
+            inputs[k] = token < n && column < columns ? x[size_t(token) * columns + column] : 0;
         }
-        for (int k = me; k < WORDS * ROWS; k += TEAM) {
-            const int j = first / Format::PER_WORD + k / ROWS, row = first_row + k % ROWS;
+        for (int k = me; k < WORDS * TILE; k += TILE_THREADS) {
+            const int j = first / Format::PER_WORD + k / TILE, row = first_row + k % TILE;
             const bool inside = row < rows && j < columns / Format::PER_WORD;
-            weights[team][k] = inside ? words[size_t(j) * rows + row] : 0;
+            weights[k] = inside ? words[size_t(j) * rows + row] : 0;
         }
         __syncthreads();
         for (int j = 0; j < WORDS; ++j) {
             uint32_t word[EACH];
-            for (int r = 0; r < EACH; ++r) word[r] = weights[team][j * ROWS + my_rows + r];
+            for (int r = 0; r < EACH; ++r) word[r] = weights[j * TILE + my_rows + r];
             for (int k = 0; k < Format::PER_WORD; ++k) {
                 float weight[EACH];
                 for (int r = 0; r < EACH; ++r) weight[r] = Format::get(word[r], k);
                 for (int t = 0; t < EACH; ++t) {
-                    const float input = inputs[team][(my_tokens + t) * STEP + j * Format::PER_WORD + k];
+                    const float input = inputs[(my_tokens + t) * STEP + j * Format::PER_WORD + k];
                     for (int r = 0; r < EACH; ++r) totals[t][r] += input * weight[r];
                 }
             }
         }
         __syncthreads();
-    }
-
-    // The first team adds up the parts. They fit where the inputs were.
-    float* parts = &inputs[0][0];
-    if (TEAMS > 1) {
-        for (int k = 0; k < EACH * EACH; ++k) parts[k * TILE_THREADS + threadIdx.x] = totals[k / EACH][k % EACH];
-        __syncthreads();
-        if (team > 0) return;
-        for (int k = 0; k < EACH * EACH; ++k)
-            for (int other = 1; other < TEAMS; ++other)
-                totals[k / EACH][k % EACH] += parts[k * TILE_THREADS + other * TEAM + me];
     }
     for (int t = 0; t < EACH; ++t)
         for (int r = 0; r < EACH; ++r) {

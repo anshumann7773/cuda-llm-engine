@@ -5,94 +5,94 @@
   "all_at_once": {
     "continuous": {
       "1": {
-        "tokens_per_second": 351.0,
-        "first_token_ms": 27128.6,
-        "first_token_ms_95": 51236.3,
-        "gap_ms": 2.71,
-        "gap_ms_95": 3.34,
+        "tokens_per_second": 361.2,
+        "first_token_ms": 26454.0,
+        "first_token_ms_95": 49773.0,
+        "gap_ms": 2.63,
+        "gap_ms_95": 3.27,
         "same_answers_as_alone": 128
       },
       "4": {
-        "tokens_per_second": 698.6,
-        "first_token_ms": 12898.2,
-        "first_token_ms_95": 25351.1,
-        "gap_ms": 5.37,
-        "gap_ms_95": 6.05,
+        "tokens_per_second": 928.1,
+        "first_token_ms": 9709.5,
+        "first_token_ms_95": 19052.0,
+        "gap_ms": 3.99,
+        "gap_ms_95": 4.49,
         "same_answers_as_alone": 128
       },
       "16": {
-        "tokens_per_second": 1582.8,
-        "first_token_ms": 4942.4,
-        "first_token_ms_95": 10361.8,
-        "gap_ms": 8.26,
-        "gap_ms_95": 21.24,
+        "tokens_per_second": 1992.8,
+        "first_token_ms": 3926.6,
+        "first_token_ms_95": 8207.8,
+        "gap_ms": 6.34,
+        "gap_ms_95": 20.75,
         "same_answers_as_alone": 128
       },
       "64": {
-        "tokens_per_second": 2538.2,
-        "first_token_ms": 1058.6,
-        "first_token_ms_95": 4979.5,
-        "gap_ms": 17.18,
-        "gap_ms_95": 31.36,
+        "tokens_per_second": 2903.7,
+        "first_token_ms": 1020.0,
+        "first_token_ms_95": 4494.6,
+        "gap_ms": 14.55,
+        "gap_ms_95": 30.32,
         "same_answers_as_alone": 128
       },
       "128": {
-        "tokens_per_second": 2810.5,
-        "first_token_ms": 1059.8,
-        "first_token_ms_95": 2507.0,
-        "gap_ms": 24.79,
-        "gap_ms_95": 34.91,
+        "tokens_per_second": 3146.6,
+        "first_token_ms": 1024.2,
+        "first_token_ms_95": 2408.6,
+        "gap_ms": 21.55,
+        "gap_ms_95": 33.13,
         "same_answers_as_alone": 128
       }
     },
     "static": {
       "4": {
-        "tokens_per_second": 561.9,
-        "first_token_ms": 17315.7,
-        "first_token_ms_95": 31698.4,
-        "gap_ms": 5.12,
-        "gap_ms_95": 5.7,
+        "tokens_per_second": 751.1,
+        "first_token_ms": 12979.7,
+        "first_token_ms_95": 23726.0,
+        "gap_ms": 3.66,
+        "gap_ms_95": 4.18,
         "same_answers_as_alone": 128
       },
       "16": {
-        "tokens_per_second": 1288.3,
-        "first_token_ms": 7542.2,
-        "first_token_ms_95": 13162.5,
-        "gap_ms": 7.57,
-        "gap_ms_95": 8.02,
+        "tokens_per_second": 1606.3,
+        "first_token_ms": 6045.3,
+        "first_token_ms_95": 10548.9,
+        "gap_ms": 5.85,
+        "gap_ms_95": 6.12,
         "same_answers_as_alone": 128
       },
       "64": {
-        "tokens_per_second": 2358.8,
-        "first_token_ms": 4080.7,
-        "first_token_ms_95": 4997.5,
-        "gap_ms": 14.81,
-        "gap_ms_95": 30.35,
+        "tokens_per_second": 2751.8,
+        "first_token_ms": 3496.9,
+        "first_token_ms_95": 4388.1,
+        "gap_ms": 12.44,
+        "gap_ms_95": 29.43,
         "same_answers_as_alone": 128
       }
     }
   },
   "arriving": {
     "5": {
-      "tokens_per_second": 760.7,
-      "first_token_ms": 20.8,
-      "first_token_ms_95": 35.0,
-      "gap_ms": 5.82,
-      "gap_ms_95": 8.23
+      "tokens_per_second": 772.4,
+      "first_token_ms": 19.3,
+      "first_token_ms_95": 28.7,
+      "gap_ms": 4.11,
+      "gap_ms_95": 6.07
     },
     "15": {
-      "tokens_per_second": 1855.5,
-      "first_token_ms": 33.0,
-      "first_token_ms_95": 72.6,
-      "gap_ms": 13.81,
-      "gap_ms_95": 27.96
+      "tokens_per_second": 2005.2,
+      "first_token_ms": 28.7,
+      "first_token_ms_95": 57.1,
+      "gap_ms": 9.23,
+      "gap_ms_95": 26.26
     },
     "25": {
-      "tokens_per_second": 2284.8,
-      "first_token_ms": 92.8,
-      "first_token_ms_95": 713.3,
-      "gap_ms": 16.6,
-      "gap_ms_95": 32.02
+      "tokens_per_second": 2579.3,
+      "first_token_ms": 55.0,
+      "first_token_ms_95": 314.2,
+      "gap_ms": 13.99,
+      "gap_ms_95": 30.59
     }
   }
 }

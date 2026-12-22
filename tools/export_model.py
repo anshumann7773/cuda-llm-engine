@@ -29,8 +29,7 @@ def to_bfloat16(values):
 
 def export(folder, path=None):
     c = load_config(folder)
-    weights = load_weights(folder)
-    tied = "lm_head.weight" not in weights
+    tied = not load_weights(folder, ["lm_head.weight"])
     names = ["model.embed_tokens"]
     names += [f"model.layers.{i}.{table}" for i in range(c.layers) for table in LAYER_TABLES]
     names += ["model.norm"] + ([] if tied else ["lm_head"])
@@ -40,8 +39,9 @@ def export(folder, path=None):
     with open(path, "wb") as file:
         file.write(struct.pack("<4s7i4i2f2i", b"LLM1", c.dim, c.layers, c.heads, c.kv_heads,
                                c.hidden_dim, c.vocab, tied, *eos, c.norm_eps, c.rope_theta, 0, 0))
-        for name in names:
-            file.write(to_bfloat16(weights[name + ".weight"]).tobytes())
+        for name in names:                      # one at a time, because a large model fills the memory
+            table = name + ".weight"
+            file.write(to_bfloat16(load_weights(folder, [table])[table]).tobytes())
     return path
 
 

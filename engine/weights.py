@@ -54,8 +54,8 @@ def bfloat16_to_float32(raw):
     return (raw.astype(np.uint32) << 16).view(np.float32)
 
 
-def load_weights(folder):
-    """Returns {name: float32 array}."""
+def load_weights(folder, only=None):
+    """Returns {name: float32 array} with all tables, or with those named in `only`."""
     data = np.memmap(Path(folder) / "model.safetensors", dtype=np.uint8, mode="r")
     header_size = int.from_bytes(data[:8].tobytes(), "little")
     header = json.loads(data[8:8 + header_size].tobytes())
@@ -63,7 +63,7 @@ def load_weights(folder):
 
     weights = {}
     for name, info in header.items():
-        if name == "__metadata__":
+        if name == "__metadata__" or (only and name not in only):
             continue
         start, end = info["data_offsets"]
         raw = body[start:end].tobytes()

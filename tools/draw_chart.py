@@ -45,7 +45,7 @@ def draw(rows, device):
 def draw_users(measured, device):
     """Lines: tokens per second of all users together, for each number of slots."""
     sizes = sorted({int(k) for speeds in measured.values() for k in speeds})
-    left, width, top, height, most, step = 70, 520, 92, 260, 3000, 500
+    left, width, top, height, most, step = 70, 520, 92, 260, 3500, 500
     x = {size: left + 20 + (width - 40) * i / (len(sizes) - 1) for i, size in enumerate(sizes)}
     y = lambda value: top + height * (1 - value / most)
     svg = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 420" width="760" height="420" '

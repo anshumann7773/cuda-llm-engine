@@ -1,0 +1,117 @@
+{
+  "device": "Tesla T4",
+  "model": "SmolLM2-1.7B-Instruct",
+  "small_model": "SmolLM2-135M-Instruct",
+  "runs": 3,
+  "tokens": 128,
+  "settings": [
+    {
+      "draft": "none",
+      "ahead": 1,
+      "open": {
+        "tokens_per_second": 113.0,
+        "tokens_per_step": 1.0,
+        "right": null,
+        "same_answers": 6,
+        "questions": 6
+      },
+      "repeating": {
+        "tokens_per_second": 111.3,
+        "tokens_per_step": 1.0,
+        "right": null,
+        "same_answers": 4,
+        "questions": 4
+      }
+    },
+    {
+      "draft": "lookup",
+      "ahead": 4,
+      "open": {
+        "tokens_per_second": 108.3,
+        "tokens_per_step": 1.03,
+        "right": 0.12,
+        "same_answers": 6,
+        "questions": 6
+      },
+      "repeating": {
+        "tokens_per_second": 151.4,
+        "tokens_per_step": 1.88,
+        "right": 0.543,
+        "same_answers": 4,
+        "questions": 4
+      }
+    },
+    {
+      "draft": "lookup",
+      "ahead": 7,
+      "open": {
+        "tokens_per_second": 102.8,
+        "tokens_per_step": 1.03,
+        "right": 0.076,
+        "same_answers": 6,
+        "questions": 6
+      },
+      "repeating": {
+        "tokens_per_second": 134.9,
+        "tokens_per_step": 1.99,
+        "right": 0.391,
+        "same_answers": 4,
+        "questions": 4
+      }
+    },
+    {
+      "draft": "small model",
+      "ahead": 2,
+      "open": {
+        "tokens_per_second": 130.2,
+        "tokens_per_step": 2.28,
+        "right": 0.649,
+        "same_answers": 6,
+        "questions": 6
+      },
+      "repeating": {
+        "tokens_per_second": 146.6,
+        "tokens_per_step": 2.8,
+        "right": 0.895,
+        "same_answers": 4,
+        "questions": 4
+      }
+    },
+    {
+      "draft": "small model",
+      "ahead": 4,
+      "open": {
+        "tokens_per_second": 123.7,
+        "tokens_per_step": 2.94,
+        "right": 0.493,
+        "same_answers": 6,
+        "questions": 6
+      },
+      "repeating": {
+        "tokens_per_second": 164.8,
+        "tokens_per_step": 4.37,
+        "right": 0.839,
+        "same_answers": 4,
+        "questions": 4
+      }
+    },
+    {
+      "draft": "small model",
+      "ahead": 7,
+      "open": {
+        "tokens_per_second": 99.5,
+        "tokens_per_step": 3.36,
+        "right": 0.346,
+        "same_answers": 6,
+        "questions": 6
+      },
+      "repeating": {
+        "tokens_per_second": 155.8,
+        "tokens_per_step": 5.87,
+        "right": 0.7,
+        "same_answers": 4,
+        "questions": 4
+      }
+    }
+  ]
+}

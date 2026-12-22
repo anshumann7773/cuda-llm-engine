@@ -34,7 +34,7 @@ CASES = [(kind, name, options) for kind in ("fake", "gpu")
 @functools.cache
 def build_fake(name):
     folder = Path(tempfile.mkdtemp())
-    for source in (f"{name}.cu", "fast_engine.h"):      # the files that launch kernels
+    for source in (f"{name}.cu", "fast_engine.h", "speculative.h"):      # the files that launch kernels
         code = re.sub(r"(\w+(?:<[\w, ]+>)?)<<<(.+?), (\w+)>>>\(", r"fake::launch(\2, \3, \1, ",
                       (ROOT / "src" / source).read_text())
         assert "<<<" not in code

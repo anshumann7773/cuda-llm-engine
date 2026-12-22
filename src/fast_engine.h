@@ -9,18 +9,19 @@ template <class Format>
 class FastEngine : public Engine {
 public:
     // max_tokens: room for each text. max_new: how many tokens can be computed at once.
+    // max_answers: after how many of them the next token can be asked for.
     FastEngine(const ModelFile& file, int max_tokens, int max_new, bool one_launch, bool profile,
-               int texts = 1)
+               int texts = 1, int max_answers = 1)
         : Engine(file.config, max_tokens), packed_(pack(file)), norms_(gather_norms(file)),
           words_(packed_.words), scales_(packed_.scales),
           keys_(cache_size() * texts * config.layers), values_(cache_size() * texts * config.layers),
           cos_(angles(config, max_tokens, false)), sin_(angles(config, max_tokens, true)),
-          tokens_(max_new), x_(numbers(max_new, config.dim)), normed_(numbers(max_new, config.dim)),
-          qkv_(numbers(max_new, qkv_width())), mixed_(numbers(max_new, config.dim)),
+          tokens_(max_new), x_(numbers(max_new, config.dim)), normed_(numbers(padded(max_new), config.dim)),
+          qkv_(numbers(max_new, qkv_width())), mixed_(numbers(padded(max_new), config.dim)),
           attention_(numbers(max_new, config.heads) * max_tokens),
           gate_up_(numbers(max_new, 2 * config.hidden_dim)),
-          hidden_(numbers(max_new, config.hidden_dim)), scores_(numbers(texts, config.vocab)),
-          places_(max_new), best_(texts), texts_(texts),
+          hidden_(numbers(padded(max_new), config.hidden_dim)), scores_(numbers(std::max(texts, max_answers), config.vocab)),
+          places_(max_new), best_(std::max(texts, max_answers)), texts_(texts),
           processors_(count_processors()), one_launch_(one_launch), best_scores_(processors_),
           best_tokens_(processors_), arrived_(std::vector<int>{0}), profiler(profile) {
         packed_ = {};                       // the copy on the GPU is enough
@@ -59,6 +60,14 @@ public:
         profiler.mark("copy scores to the CPU");
         CHECK(cudaGetLastError());          // catches a kernel that could not start
         return result;
+    }
+
+    // Reads new tokens of one text. Returns the best next token after each of them.
+    std::vector<int> check(const std::vector<int>& tokens) {
+        std::vector<Place> places;
+        for (size_t t = 0; t < tokens.size(); ++t) places.push_back({0, length + int(t)});
+        length += int(tokens.size());
+        return step(tokens, places, int(tokens.size()));
     }
 
     // Computes new tokens of several texts together. A text can have more than one,
@@ -125,6 +134,8 @@ private:
             mixed_.data(), qkv_.data(), keys_.data() + cache, values_.data() + cache, attention_.data(), shape);
     }
 
+    // matmul_few reads its input in blocks of up to FEW tokens.
+    static int padded(int tokens) { return blocks_for(tokens, FEW) * FEW; }
     static size_t numbers(int tokens, int width) { return size_t(tokens) * width; }
     int qkv_width() const { return config.dim + 2 * config.kv_heads * config.head_dim(); }
     size_t cache_size() const { return size_t(max_tokens) * config.kv_heads * config.head_dim(); }
@@ -187,23 +198,32 @@ private:
     void multiply(float* y, const float* x, int n, int rows, int columns, bool add) {
         const uint32_t* words = words_.data() + next_.words;
         const float* scales = scales_.data() + next_.scales;
-        // Measured on a T4: which kernel is fastest depends on the tokens and on whether
-        // the table has enough rows to keep all processors busy.
+        // Measured on a T4: matmul_few wins for longer if the table has too few rows to
+        // keep all processors busy with the large blocks of matmul_tiled.
         const bool small = rows < processors_ * TILE;
-        if (n == 1)
-            matmul_few<Format, 1><<<blocks_for(rows, GROUP), THREADS>>>(y, x, words, scales, n, rows, columns, add);
-        else if (n <= (small ? 32 : 16))
-            matmul_few<Format, 8><<<dim3(blocks_for(rows, GROUP), blocks_for(n, 8)), THREADS>>>(
-                y, x, words, scales, n, rows, columns, add);
-        else if (small && n <= TILE)
-            matmul_tiled<Format, 16><<<dim3(blocks_for(rows, 16), 1), TILE_THREADS>>>(
-                y, x, words, scales, n, rows, columns, add);
+        if (n <= (small ? 128 : 48))
+            multiply_few<1>(std::min(n, FEW), small && n > 2 && n <= 16, y, x, words, scales, n, rows, columns, add);
         else
-            matmul_tiled<Format, 64><<<dim3(blocks_for(rows, 64), blocks_for(n, TILE)), TILE_THREADS>>>(
+            matmul_tiled<Format><<<dim3(blocks_for(rows, TILE), blocks_for(n, TILE)), TILE_THREADS>>>(
                 y, x, words, scales, n, rows, columns, add);
         next_.words += size_t(rows) * (columns / Format::PER_WORD);
         next_.scales += rows;
         profiler.mark("matrix multiply");
+    }
+
+    // Picks the kernel that was compiled for this number of tokens.
+    template <int TOKENS>
+    void multiply_few(int tokens, bool narrow, float* y, const float* x, const uint32_t* words,
+                      const float* scales, int n, int rows, int columns, bool add) {
+        if constexpr (TOKENS < FEW)
+            if (tokens > TOKENS)
+                return multiply_few<TOKENS + 1>(tokens, narrow, y, x, words, scales, n, rows, columns, add);
+        if (narrow)                             // more blocks, so that all processors have work
+            matmul_few<Format, TOKENS, 1><<<dim3(blocks_for(rows, GROUP), blocks_for(n, TOKENS)), THREADS>>>(
+                y, x, words, scales, n, rows, columns, add);
+        else
+            matmul_few<Format, TOKENS, 2><<<dim3(blocks_for(rows, 2 * GROUP), blocks_for(n, TOKENS)), THREADS>>>(
+                y, x, words, scales, n, rows, columns, add);
     }
 
     void normalize(int number, int n) {
