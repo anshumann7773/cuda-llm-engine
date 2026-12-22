@@ -46,7 +46,7 @@ def main():
     folder = Path(args.model)
     if not (folder / "model.safetensors").exists():
         parser.error(f"no model in {folder}. Run: python tools/download_model.py")
-    tokenizer = Tokenizer.from_file(str(folder / "tokenizer.json"))
+    tokenizer = Tokenizer.from_file(str(folder / "tokenizer.json")).compile()
     prompt = tokenizer.encode(CHAT.format(prompt=args.prompt)).ids
 
     if args.engine == "numpy":

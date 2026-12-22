@@ -1,4 +1,4 @@
 numpy
-tokenizers
+tokenizers>=1.0
 huggingface_hub
 pytest
