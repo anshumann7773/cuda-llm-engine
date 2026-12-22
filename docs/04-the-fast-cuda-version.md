@@ -34,7 +34,7 @@ Reading 256 tokens takes only about 25 ms, so its speed varies a lot between run
 
 An answer from memory takes a long time to arrive. The memory is only fully used if thousands of requests are under way at once. The first version had one thread per result, so only 576 to 1,536 threads, and most of them were waiting.
 
-`matmul_one` lets 8 groups of 32 threads share the columns and add up their parts at the end. More groups helped until about 16:
+`matmul_few` lets 8 groups of 32 threads share the columns and add up their parts at the end. More groups helped until about 16:
 
 | Groups per block | 2 | 4 | 8 | 16 | 32 |
 |---|---|---|---|---|---|

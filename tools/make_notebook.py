@@ -43,7 +43,14 @@ set -e
 cd /content/cuda-llm-engine
 python benchmark.py --engine cuda
 cat results/benchmark_cuda.json"""),
-    ("markdown", """## 5. Compare with PyTorch
+    ("markdown", """## 5. Answer many users at once
+
+128 users with questions and answers of different lengths. This takes about 10 minutes."""),
+    ("code", """%%bash
+set -e
+cd /content/cuda-llm-engine
+python benchmark_server.py"""),
+    ("markdown", """## 6. Compare with PyTorch
 
 This needs an older `tokenizers` than the engine, so it comes last."""),
     ("code", """%%bash

@@ -31,6 +31,7 @@ public:
     int length = 0;         // tokens in the KV cache
 };
 
+// program MODEL --option value ..., for example
 // engine MODEL --prompt 1,2,3 [--count 60] [--chunk 0] [--ignore-eos 0] [--scores FILE]
 struct Options {
     std::string model;
@@ -54,7 +55,6 @@ struct Options {
         }
         std::stringstream list(values["--prompt"]);
         for (std::string item; std::getline(list, item, ',');) prompt.push_back(to_int(item));
-        if (prompt.empty()) fail("--prompt needs at least one token");
     }
 
     const std::string& operator[](const std::string& name) const { return values.at(name); }
@@ -75,6 +75,7 @@ inline void run(Engine& engine, const Options& options) {
     auto seconds = [](Clock::time_point a, Clock::time_point b) {
         return std::chrono::duration<double>(b - a).count();
     };
+    if (options.prompt.empty()) fail("--prompt needs at least one token");
     for (int token : options.prompt)
         if (token < 0 || token >= engine.config.vocab) fail("the prompt has an unknown token");
 

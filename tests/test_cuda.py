@@ -34,13 +34,14 @@ CASES = [(kind, name, options) for kind in ("fake", "gpu")
 @functools.cache
 def build_fake(name):
     folder = Path(tempfile.mkdtemp())
-    code = re.sub(r"([\w<>]+?)<<<(.+?), (\w+)>>>\(", r"fake::launch(\2, \3, \1, ",
-                  (ROOT / "src" / f"{name}.cu").read_text())
-    assert "fake::launch(" in code and "<<<" not in code
-    (folder / "engine.cpp").write_text(code)
+    for source in (f"{name}.cu", "fast_engine.h"):      # the files that launch kernels
+        code = re.sub(r"(\w+(?:<[\w, ]+>)?)<<<(.+?), (\w+)>>>\(", r"fake::launch(\2, \3, \1, ",
+                      (ROOT / "src" / source).read_text())
+        assert "<<<" not in code
+        (folder / source.replace(".cu", ".cpp")).write_text(code)
     subprocess.run(["g++", "-O2", "-std=c++17", "-fopenmp", f"-I{ROOT}/tests/fake_cuda", f"-I{ROOT}/src",
-                    folder / "engine.cpp", "-o", folder / "engine"], check=True)
-    return folder / "engine"
+                    folder / f"{name}.cpp", "-o", folder / name], check=True)
+    return folder / name
 
 
 def find_program(kind, name):

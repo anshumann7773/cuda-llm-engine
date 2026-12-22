@@ -13,12 +13,19 @@ It runs [SmolLM2](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct), a
 | 3. CUDA | every operation as a GPU kernel, KV cache in GPU memory | done |
 | 4. Faster CUDA | better kernels, bfloat16 and INT8 weights, one launch per token | done |
 | 5. Comparison | against PyTorch on the same GPU, and against the limit of the memory | done |
+| 6. Many users | answers up to 128 users at once, new ones join while others are being answered | done |
 
 ## Results
 
 ![Writing speed of each version and of PyTorch on a Tesla T4](docs/speed.svg)
 
 On the same Tesla T4, this engine writes **1.6 times as fast as PyTorch's compiled mode** with 16-bit weights, and 2 times as fast with INT8 weights. PyTorch without compiling reaches 27 tokens per second. [What this comparison does and does not show](docs/05-against-pytorch.md)
+
+**Many users at once:** with 128 users, the same T4 writes 2,810 tokens per second in total, 8 times as many as the same program answering them one by one, and about 6 times as many as the fastest version for one user. Every answer stays the same. [How it works](docs/06-many-users-at-once.md)
+
+![Tokens per second for all users together](docs/users.svg)
+
+One user:
 
 | Tokens per second | Reading a prompt | Writing |
 |---|---|---|
@@ -61,6 +68,7 @@ python benchmark.py                                                 # about a mi
 - The whole engine is checked against PyTorch's answers for a tiny model with random weights, which is included in `tests/data`.
 - Reading a text in one go and token by token has to give the same scores, which tests the KV cache.
 - Every version of the C++ and CUDA engines has to match PyTorch's answers too.
+- With many users at once, everyone has to get the same answer as when asking alone.
 - The CUDA kernels also run without a GPU, using a small stand-in for CUDA ([tests/fake_cuda](tests/fake_cuda/cuda_runtime.h)), with their threads in both orders.
 
 ## Project layout
@@ -72,8 +80,10 @@ engine/weights.py    reads the model file without any library
 src/engine_cpu.cpp   the model in C++
 src/engine_cuda.cu   the model on the GPU
 src/kernels.h        the GPU kernels
-src/engine_cuda_fast.cu, kernels_fast.h, kernel_token.h, weight_formats.h
+src/engine_cuda_fast.cu, fast_engine.h, kernels_fast.h, kernel_token.h, weight_formats.h
                      the fast version
+src/server_cuda.cu, scheduler.h
+                     many users at once
 src/bandwidth_*, barrier_cuda.cu
                      measure the memory and the barrier
 src/matmul.h         three versions of the matrix multiply
@@ -82,6 +92,7 @@ src/model_file.h     loads model.bin
 src/cli.h            command line and writing loop
 generate.py          ask the model a question
 benchmark.py         measures every version
+benchmark_server.py  measures many users at once
 benchmark_pytorch.py measures PyTorch in the same way
 docs/                explanations in simple words, with questions
 tests/  tools/  results/  notebooks/

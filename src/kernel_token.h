@@ -73,7 +73,7 @@ struct Best {
     int row;
 };
 
-// Like matmul_one, but the blocks share the rows by themselves and the input is in
+// Like matmul_few, but the blocks share the rows by themselves and the input is in
 // shared memory. Returns the best result among the rows of this thread.
 template <class Format>
 __device__ inline Best multiply_rows(float* y, const float* input, const uint32_t* words,
