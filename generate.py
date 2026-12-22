@@ -22,9 +22,9 @@ def generate(model, tokens, count):
         tokens = [token]        # the cache remembers everything before it
 
 
-def generate_cpp(model, tokens, count):
-    """The same with the C++ engine, which prints one token number per line."""
-    command = [ROOT / "build" / "engine_cpu", model, "--prompt", ",".join(map(str, tokens)),
+def generate_with(program, model, tokens, count):
+    """The same with a compiled engine, which prints one token number per line."""
+    command = [program, model, "--prompt", ",".join(map(str, tokens)),
                "--count", str(count)]
     with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                           text=True) as process:
@@ -38,7 +38,7 @@ def generate_cpp(model, tokens, count):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("prompt")
-    parser.add_argument("--engine", choices=["numpy", "cpp"], default="numpy")
+    parser.add_argument("--engine", choices=["numpy", "cpp", "cuda"], default="numpy")
     parser.add_argument("--model", default="models/SmolLM2-135M-Instruct")
     parser.add_argument("--tokens", type=int, default=60)
     args = parser.parse_args()
@@ -52,11 +52,13 @@ def main():
     if args.engine == "numpy":
         tokens = generate(Model(folder), prompt, args.tokens)
     else:
-        if not (ROOT / "build" / "engine_cpu").exists():
-            parser.error("the C++ engine is not built. Run: make cpu")
+        target = {"cpp": "cpu", "cuda": "cuda"}[args.engine]
+        program = ROOT / "build" / f"engine_{target}"
+        if not program.exists():
+            parser.error(f"this engine is not built. Run: make {target}")
         if not (folder / "model.bin").exists():
             parser.error(f"no model.bin. Run: python tools/export_model.py {folder}")
-        tokens = generate_cpp(folder / "model.bin", prompt, args.tokens)
+        tokens = generate_with(program, folder / "model.bin", prompt, args.tokens)
 
     answer, shown = [], ""
     start = time.perf_counter()

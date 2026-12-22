@@ -1,6 +1,6 @@
 {
-  "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
-  "cores": 4,
+  "device": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "cpu_cores": 4,
   "runs": 3,
   "memory_gb_per_s": 32.4,
   "model_gb_bf16": 0.269,

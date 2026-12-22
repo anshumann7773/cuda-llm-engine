@@ -10,7 +10,7 @@ It runs [SmolLM2](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct), a
 |---|---|---|
 | 1. Reference | the whole model in NumPy, checked against PyTorch | done |
 | 2. C++ | the same engine on the CPU, with its own matrix multiply | done |
-| 3. CUDA | every operation as a GPU kernel, KV cache in GPU memory | planned |
+| 3. CUDA | every operation as a GPU kernel, KV cache in GPU memory | written, speed not measured yet |
 | 4. Faster CUDA | joined kernels, FP16, INT8 weights, each speedup measured | planned |
 | 5. Comparison | against PyTorch on the same GPU, with a roofline for the memory limit | planned |
 
@@ -37,6 +37,8 @@ python generate.py "What is gravity?" --engine cpp                  # C++
 python benchmark.py                                                 # about a minute
 ```
 
+**On a free GPU:** open [notebooks/colab.ipynb](https://colab.research.google.com/github/anshumann7773/cuda-llm-engine/blob/main/notebooks/colab.ipynb) in Colab, choose a T4 runtime, then *Runtime > Run all*. On your own NVIDIA GPU, use `make cuda` and `--engine cuda`.
+
 `python -m pytest` checks everything and needs no download.
 
 ## How it is tested
@@ -44,7 +46,8 @@ python benchmark.py                                                 # about a mi
 - Each function in `engine/ops.py` is checked against numbers worked out by hand.
 - The whole engine is checked against PyTorch's answers for a tiny model with random weights, which is included in `tests/data`.
 - Reading a text in one go and token by token has to give the same scores, which tests the KV cache.
-- Every version of the C++ engine has to match PyTorch's answers too.
+- Every version of the C++ and CUDA engines has to match PyTorch's answers too.
+- The CUDA kernels also run without a GPU, using a small stand-in for CUDA ([tests/fake_cuda](tests/fake_cuda/cuda_runtime.h)), with their threads in both orders.
 
 ## Project layout
 
@@ -53,6 +56,8 @@ engine/ops.py        softmax, RMSNorm and RoPE
 engine/model.py      attention, feed-forward, KV cache
 engine/weights.py    reads the model file without any library
 src/engine_cpu.cpp   the model in C++
+src/engine_cuda.cu   the model on the GPU
+src/kernels.h        the GPU kernels
 src/matmul.h         three versions of the matrix multiply
 src/simd.h           vectors of floats and bfloat16
 src/model_file.h     loads model.bin
@@ -60,5 +65,5 @@ src/cli.h            command line and writing loop
 generate.py          ask the model a question
 benchmark.py         measures every version
 docs/                explanations in simple words, with questions
-tests/  tools/  results/
+tests/  tools/  results/  notebooks/
 ```
