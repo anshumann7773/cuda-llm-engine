@@ -1,4 +1,5 @@
 CXX      ?= g++
+NVCC     ?= nvcc
 CXXFLAGS ?= -O3 -std=c++17 -Wall -Wextra -ffp-contract=fast
 
 # Use every instruction this CPU has, and all its cores.
@@ -14,14 +15,21 @@ else
   CXXFLAGS += -march=native -fopenmp
 endif
 
+NVFLAGS  ?= -O3 -std=c++17
+
 HEADERS := $(wildcard src/*.h)
 
-.PHONY: cpu check clean
+.PHONY: cpu cuda check clean
 cpu: build/engine_cpu build/bandwidth_cpu
+cuda: build/engine_cuda build/bandwidth_cuda
 
 build/%: src/%.cpp $(HEADERS) Makefile
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) $< $(LDFLAGS) -o $@
+
+build/%: src/%.cu $(HEADERS) Makefile
+	@mkdir -p build
+	$(NVCC) $(NVFLAGS) $< -o $@
 
 check: cpu
 	python -m pytest -q
