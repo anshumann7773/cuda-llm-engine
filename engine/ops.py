@@ -14,7 +14,8 @@ def softmax(scores):
     exp(1000) is too big for a float. Subtracting the largest score first
     does not change the result and keeps every exponent at or below 0.
     """
-    raise NotImplementedError("Write softmax (docs/01, part 1)")
+    exps = np.exp(scores - scores.max(axis=-1, keepdims=True))
+    return exps / exps.sum(axis=-1, keepdims=True)
 
 
 def rms_norm(x, weight, eps):
@@ -25,7 +26,8 @@ def rms_norm(x, weight, eps):
     x:      (..., dim)   the mean is taken over the last axis
     weight: (dim,)       learned during training
     """
-    raise NotImplementedError("Write rms_norm (docs/01, part 2)")
+    mean_square = (x * x).mean(axis=-1, keepdims=True)
+    return x / np.sqrt(mean_square + eps) * weight
 
 
 def apply_rope(x, cos, sin):
@@ -39,4 +41,6 @@ def apply_rope(x, cos, sin):
     new a = a * cos - b * sin
     new b = b * cos + a * sin
     """
-    raise NotImplementedError("Write apply_rope (docs/01, part 3)")
+    half = x.shape[-1] // 2
+    a, b = x[..., :half], x[..., half:]
+    return np.concatenate([a * cos - b * sin, b * cos + a * sin], axis=-1)
