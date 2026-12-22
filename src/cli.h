@@ -20,6 +20,12 @@ public:
     // after the last token only or after every token.
     virtual std::vector<float> forward(const std::vector<int>& tokens, bool all_scores) = 0;
 
+    // Reads one new token and returns the token with the highest score after it.
+    virtual int next(int token) {
+        const std::vector<float> scores = forward({token}, false);
+        return int(std::max_element(scores.begin(), scores.end()) - scores.begin());
+    }
+
     const Config config;
     const int max_tokens;
     int length = 0;         // tokens in the KV cache
@@ -87,13 +93,13 @@ inline void run(Engine& engine, const Options& options) {
 
     // Write the answer.
     int written = 0;
+    const auto last = scores.end() - vocab;
+    int token = int(std::max_element(last, scores.end()) - last);
     for (; written < options.number("--count"); ++written) {
-        const auto last = scores.end() - vocab;
-        const int token = int(std::max_element(last, scores.end()) - last);
         if (engine.config.ends_answer(token) && !options.number("--ignore-eos")) break;
         std::printf("%d\n", token);
         std::fflush(stdout);
-        scores = engine.forward({token}, false);
+        token = engine.next(token);
     }
     const auto end = Clock::now();
 

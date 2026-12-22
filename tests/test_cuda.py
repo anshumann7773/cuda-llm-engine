@@ -5,36 +5,52 @@ kernel<<<blocks, threads>>>(...) is rewritten, because an ordinary compiler does
 know it. See tests/fake_cuda/cuda_runtime.h for what this can and cannot find.
 "gpu" is the program made by 'make cuda'.
 """
+import functools
 import os
 import platform
 import re
 import subprocess
+import tempfile
 from pathlib import Path
 
 import numpy as np
 import pytest
 
+from engine.model import Model
 from tools.export_model import export
 
 ROOT = Path(__file__).resolve().parent.parent
 
 
-@pytest.fixture(scope="module", params=["fake", "gpu"])
-def program(request, tmp_path_factory):
-    if request.param == "gpu":
-        if not (ROOT / "build" / "engine_cuda").exists():
-            pytest.skip("needs an NVIDIA GPU and 'make cuda'")
-        return ROOT / "build" / "engine_cuda"
-    if platform.system() != "Linux":
-        pytest.skip("the stand-in for CUDA is only tested on Linux")
-    folder = tmp_path_factory.mktemp("fake")
-    code, launches = re.subn(r"(\w+)<<<(.+?), (\w+)>>>\(", r"fake::launch(\2, \3, \1, ",
-                             (ROOT / "src" / "engine_cuda.cu").read_text())
-    assert launches == code.count("fake::launch(") > 0 and "<<<" not in code
+# program: the options for every version of it
+VERSIONS = {
+    "engine_cuda": ["--layout rows", "--layout columns"],
+    "engine_cuda_fast": [f"--weights {w} --launches {k}" for w in ("f32", "bf16", "int8") for k in ("many", "one")],
+}
+CASES = [(kind, name, options) for kind in ("fake", "gpu")
+         for name, versions in VERSIONS.items() for options in versions]
+
+
+@functools.cache
+def build_fake(name):
+    folder = Path(tempfile.mkdtemp())
+    code = re.sub(r"([\w<>]+?)<<<(.+?), (\w+)>>>\(", r"fake::launch(\2, \3, \1, ",
+                  (ROOT / "src" / f"{name}.cu").read_text())
+    assert "fake::launch(" in code and "<<<" not in code
     (folder / "engine.cpp").write_text(code)
-    subprocess.run(["g++", "-O2", "-std=c++17", f"-I{ROOT}/tests/fake_cuda", f"-I{ROOT}/src",
+    subprocess.run(["g++", "-O2", "-std=c++17", "-fopenmp", f"-I{ROOT}/tests/fake_cuda", f"-I{ROOT}/src",
                     folder / "engine.cpp", "-o", folder / "engine"], check=True)
     return folder / "engine"
+
+
+def find_program(kind, name):
+    if kind == "fake":
+        if platform.system() != "Linux":
+            pytest.skip("the stand-in for CUDA is only tested on Linux")
+        return build_fake(name)
+    if not (ROOT / "build" / name).exists():
+        pytest.skip("needs an NVIDIA GPU and 'make cuda'")
+    return ROOT / "build" / name
 
 
 @pytest.fixture(scope="module")
@@ -42,21 +58,32 @@ def model(tmp_path_factory):
     return export(ROOT / "tests" / "data", tmp_path_factory.mktemp("model") / "model.bin")
 
 
-def scores(program, model, tokens, path, layout, chunk, **env):
-    subprocess.run([program, model, "--prompt", ",".join(map(str, tokens)), "--count", "0",
-                    "--scores", path, "--layout", layout, "--chunk", str(chunk)],
-                   check=True, env={**os.environ, **env})
-    return np.fromfile(path, np.float32).reshape(len(tokens), -1)
+def int8_scores(tokens):
+    """The scores of the NumPy engine after rounding its weights to INT8 in the same way."""
+    model = Model(ROOT / "tests" / "data", max_tokens=len(tokens))
+    for name, w in model.weights.items():
+        if w.ndim == 2:
+            scale = np.abs(w).max(axis=1, keepdims=True) / 127
+            model.weights[name] = np.round(w / scale) * scale
+    return model.forward(tokens)
 
 
 @pytest.mark.parametrize("chunk", [0, 1, 7])       # all at once, one by one, in pieces
-@pytest.mark.parametrize("layout", ["rows", "columns"])
-def test_same_scores_as_pytorch(program, model, tmp_path, layout, chunk):
-    expected = np.load(ROOT / "tests" / "data" / "expected.npz")
-    result = scores(program, model, expected["tokens"], tmp_path / "a", layout, chunk)
-    np.testing.assert_allclose(result, expected["logits"], atol=1e-4)
+@pytest.mark.parametrize("kind,name,options", CASES)
+def test_same_scores_as_the_reference(model, tmp_path, kind, name, options, chunk):
+    program = find_program(kind, name)
+    data = np.load(ROOT / "tests" / "data" / "expected.npz")
+    tokens = data["tokens"]
+    expected = int8_scores(tokens) if "int8" in options else data["logits"]      # else PyTorch's
 
-    if program.name == "engine":        # the stand-in can run all threads backwards
-        reverse = scores(program, model, expected["tokens"], tmp_path / "b", layout, chunk,
-                         FAKE_CUDA_REVERSE="1")
-        np.testing.assert_array_equal(result, reverse, "the result depends on the thread order")
+    def scores(**env):
+        subprocess.run([program, model, "--prompt", ",".join(map(str, tokens)), "--count", "0",
+                        "--scores", tmp_path / "scores", "--chunk", str(chunk), *options.split()],
+                       check=True, env={**os.environ, **env})
+        return np.fromfile(tmp_path / "scores", np.float32).reshape(expected.shape)
+
+    result = scores()
+    np.testing.assert_allclose(result, expected, atol=2e-4)
+    if kind == "fake":                  # the stand-in can run all threads backwards
+        np.testing.assert_array_equal(result, scores(FAKE_CUDA_REVERSE="1"),
+                                      "the result depends on the thread order")

@@ -1,8 +1,5 @@
 // The language model on the GPU, with one kernel for every step.
 // Follows engine/model.py and engine_cpu.cpp.
-#include <algorithm>
-#include <cmath>
-
 #include "cli.h"
 #include "cuda_common.h"
 #include "kernels.h"
@@ -10,33 +7,37 @@
 
 class CudaEngine : public Engine {
 public:
-    CudaEngine(const ModelFile& file, bool by_columns, int max_tokens, int max_new)
+    CudaEngine(const ModelFile& file, bool by_columns, int max_tokens, int max_new, bool profile)
         : Engine(file.config, max_tokens), file_(file), by_columns_(by_columns),
           weights_(arrange(file, by_columns)),
           keys_(cache_size() * config.layers), values_(cache_size() * config.layers),
-          cos_(angles(false)), sin_(angles(true)),
+          cos_(angles(config, max_tokens, false)), sin_(angles(config, max_tokens, true)),
           tokens_(max_new), x_(numbers(max_new, config.dim)), y_(numbers(max_new, config.dim)),
           normed_(numbers(max_new, config.dim)), q_(numbers(max_new, config.dim)),
           k_(numbers(max_new, kv_dim())), v_(numbers(max_new, kv_dim())),
           mixed_(numbers(max_new, config.dim)),
           attention_(numbers(max_new, config.heads) * max_tokens),
           gate_(numbers(max_new, config.hidden_dim)), up_(numbers(max_new, config.hidden_dim)),
-          scores_(config.vocab) {}
+          scores_(config.vocab), profiler(profile) {}
 
     std::vector<float> forward(const std::vector<int>& tokens, bool all_scores) override {
         const int n = int(tokens.size()), dim = config.dim;
+        profiler.start();
         tokens_.upload(tokens);
         embed<<<blocks_for(numbers(n, dim), THREADS), THREADS>>>(
             x_.data(), table(file_.embedding), tokens_.data(), n, config.vocab, dim, by_columns_);
+        profiler.mark("other");
 
         for (int i = 0; i < config.layers; ++i) {
             const Layer& layer = file_.layers[i];
             normalize(layer.attention_norm, n);
             attention(i, n);
             add<<<blocks_for(numbers(n, dim), THREADS), THREADS>>>(x_.data(), y_.data(), n * dim);
+            profiler.mark("add");
             normalize(layer.feed_forward_norm, n);
             feed_forward(layer, n);
             add<<<blocks_for(numbers(n, dim), THREADS), THREADS>>>(x_.data(), y_.data(), n * dim);
+            profiler.mark("add");
         }
         length += n;
         normalize(file_.final_norm, n);
@@ -48,6 +49,7 @@ public:
             const std::vector<float> row = scores_.download(config.vocab);
             result.insert(result.end(), row.begin(), row.end());
         }
+        profiler.mark("copy scores to the CPU");
         CHECK(cudaGetLastError());          // catches a kernel that could not start
         return result;
     }
@@ -86,26 +88,16 @@ private:
         return result;
     }
 
-    // The sine or cosine of the angle for every position and pair of numbers.
-    std::vector<float> angles(bool sine) const {
-        const int pairs = config.head_dim() / 2;
-        std::vector<float> result;
-        for (int position = 0; position < max_tokens; ++position)
-            for (int i = 0; i < pairs; ++i) {
-                const double angle = position * std::pow(double(config.rope_theta), -double(i) / pairs);
-                result.push_back(float(sine ? std::sin(angle) : std::cos(angle)));
-            }
-        return result;
-    }
-
     void multiply(float* y, const float* x, size_t weights, int n, int rows, int columns) {
         matmul<<<blocks_for(numbers(n, rows), THREADS), THREADS>>>(
             y, x, table(weights), n, rows, columns, by_columns_);
+        profiler.mark("matrix multiply");
     }
 
     void normalize(size_t weights, int n) {
         rms_norm<<<n, VECTOR_THREADS>>>(normed_.data(), x_.data(), table(weights), config.dim,
                                         config.norm_eps);
+        profiler.mark("norm");
     }
 
     void attention(int index, int n) {
@@ -133,6 +125,7 @@ private:
         softmax<<<n * heads, VECTOR_THREADS>>>(attention_.data(), positions);
         attention_mix<<<blocks_for(numbers(n, dim), THREADS), THREADS>>>(
             mixed_.data(), attention_.data(), values, n, heads, sharing, head_dim, length, max_tokens);
+        profiler.mark("attention");
         multiply(y_.data(), mixed_.data(), layer.o, n, dim, dim);
     }
 
@@ -141,6 +134,7 @@ private:
         multiply(gate_.data(), normed_.data(), layer.gate, n, hidden, dim);
         multiply(up_.data(), normed_.data(), layer.up, n, hidden, dim);
         apply_gate<<<blocks_for(numbers(n, hidden), THREADS), THREADS>>>(up_.data(), gate_.data(), n * hidden);
+        profiler.mark("gate");
         multiply(y_.data(), up_.data(), layer.down, n, dim, hidden);
     }
 
@@ -149,13 +143,18 @@ private:
     GpuArray<float> weights_, keys_, values_, cos_, sin_;
     GpuArray<int> tokens_;
     GpuArray<float> x_, y_, normed_, q_, k_, v_, mixed_, attention_, gate_, up_, scores_;
+
+public:
+    Profiler profiler;
 };
 
 int main(int argc, char** argv) {
-    const Options options(argc, argv, {{"--layout", "columns"}});
+    const Options options(argc, argv, {{"--layout", "columns"}, {"--profile", "0"}});
     const std::string layout = options["--layout"];
     if (layout != "rows" && layout != "columns") fail("--layout has to be rows or columns");
     const ModelFile file = load_model(options.model);
-    CudaEngine engine(file, layout == "columns", options.max_tokens(), int(options.prompt.size()));
+    CudaEngine engine(file, layout == "columns", options.max_tokens(), int(options.prompt.size()),
+                      options.number("--profile"));
     run(engine, options);
+    engine.profiler.print();
 }

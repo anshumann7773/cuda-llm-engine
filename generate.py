@@ -38,7 +38,7 @@ def generate_with(program, model, tokens, count):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("prompt")
-    parser.add_argument("--engine", choices=["numpy", "cpp", "cuda"], default="numpy")
+    parser.add_argument("--engine", choices=["numpy", "cpp", "cuda", "cuda-fast"], default="numpy")
     parser.add_argument("--model", default="models/SmolLM2-135M-Instruct")
     parser.add_argument("--tokens", type=int, default=60)
     args = parser.parse_args()
@@ -52,8 +52,9 @@ def main():
     if args.engine == "numpy":
         tokens = generate(Model(folder), prompt, args.tokens)
     else:
-        target = {"cpp": "cpu", "cuda": "cuda"}[args.engine]
-        program = ROOT / "build" / f"engine_{target}"
+        target = "cpu" if args.engine == "cpp" else "cuda"
+        name = {"cpp": "engine_cpu", "cuda": "engine_cuda", "cuda-fast": "engine_cuda_fast"}[args.engine]
+        program = ROOT / "build" / name
         if not program.exists():
             parser.error(f"this engine is not built. Run: make {target}")
         if not (folder / "model.bin").exists():

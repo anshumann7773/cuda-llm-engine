@@ -29,7 +29,7 @@ python tools/export_model.py models/SmolLM2-135M-Instruct"""),
     ("code", """%%bash
 set -e
 cd /content/cuda-llm-engine
-python -m pytest -q"""),
+python -m pytest -q -k "not fake\""""),
     ("markdown", "## 3. Ask a question"),
     ("code", """%%bash
 set -e

@@ -52,7 +52,7 @@ On a CPU, rows were the right choice, because there one core reads a whole row b
 
 As in [part 2](02-the-cpp-engine.md#the-limit-memory), writing a token means reading all weights once. We measured 240.9 GB/s for the T4's memory, and the float32 weights take 538 MB. That allows 448 tokens per second. We reach 123, which is **27%** of the limit.
 
-So memory is not what holds this version back. One token takes 8.1 ms, and the weights alone could be read in 2.2 ms. My guess is that starting 573 small kernels per token costs a lot of the rest. The next stage begins by measuring that.
+So memory is not what holds this version back. One token takes 8.1 ms, and the weights alone could be read in 2.2 ms. One suspect is starting 573 small kernels per token. [Part 4](04-the-fast-cuda-version.md) measures it, and finds something else first.
 
 ## What stays on the CPU
 
