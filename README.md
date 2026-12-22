@@ -8,26 +8,43 @@ It runs [SmolLM2](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct), a
 
 | Stage | What it adds | State |
 |---|---|---|
-| 1. Reference | the whole model in NumPy, checked against PyTorch | in progress |
-| 2. C++ | the same engine on the CPU, with its own matrix multiply | planned |
+| 1. Reference | the whole model in NumPy, checked against PyTorch | done |
+| 2. C++ | the same engine on the CPU, with its own matrix multiply | done |
 | 3. CUDA | every operation as a GPU kernel, KV cache in GPU memory | planned |
 | 4. Faster CUDA | joined kernels, FP16, INT8 weights, each speedup measured | planned |
 | 5. Comparison | against PyTorch on the same GPU, with a roofline for the memory limit | planned |
+
+## Results so far
+
+| Tokens per second | Reading a prompt | Writing |
+|---|---|---|
+| NumPy, 4 cores | 388 | 22 |
+| C++ plain, 1 core | 14 | 4.8 |
+| **C++ with SIMD, tiles, bfloat16 weights, 4 cores** | **397** | **53** |
+
+SmolLM2-135M on a cloud machine with 4 cores of an Intel Xeon at 2.1 GHz, median of 3 runs. [What each step brings, and why memory sets the limit](docs/02-the-cpp-engine.md).
 
 ## Run it
 
 ```bash
 pip install -r requirements.txt
-python -m pytest                       # checks everything, needs no download
-python tools/download_model.py         # about 270 MB
-python generate.py "What is gravity?"
+python tools/download_model.py                                      # about 270 MB
+python generate.py "What is gravity?"                               # NumPy
+
+make cpu                                                            # needs a C++ compiler
+python tools/export_model.py models/SmolLM2-135M-Instruct
+python generate.py "What is gravity?" --engine cpp                  # C++
+python benchmark.py                                                 # about a minute
 ```
+
+`python -m pytest` checks everything and needs no download.
 
 ## How it is tested
 
 - Each function in `engine/ops.py` is checked against numbers worked out by hand.
 - The whole engine is checked against PyTorch's answers for a tiny model with random weights, which is included in `tests/data`.
 - Reading a text in one go and token by token has to give the same scores, which tests the KV cache.
+- Every version of the C++ engine has to match PyTorch's answers too.
 
 ## Project layout
 
@@ -35,7 +52,13 @@ python generate.py "What is gravity?"
 engine/ops.py        softmax, RMSNorm and RoPE
 engine/model.py      attention, feed-forward, KV cache
 engine/weights.py    reads the model file without any library
+src/engine_cpu.cpp   the model in C++
+src/matmul.h         three versions of the matrix multiply
+src/simd.h           vectors of floats and bfloat16
+src/model_file.h     loads model.bin
+src/cli.h            command line and writing loop
 generate.py          ask the model a question
+benchmark.py         measures every version
 docs/                explanations in simple words, with questions
-tests/  tools/
+tests/  tools/  results/
 ```

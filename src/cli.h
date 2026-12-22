@@ -1,0 +1,109 @@
+// What every engine has in common: the interface, the command line and the loop
+// that writes one token after the other.
+#pragma once
+#include <algorithm>
+#include <chrono>
+#include <cstdio>
+#include <map>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include "model_file.h"
+
+class Engine {
+public:
+    Engine(const Config& config, int max_tokens) : config(config), max_tokens(max_tokens) {}
+    virtual ~Engine() = default;
+
+    // Reads new tokens and remembers them. Returns the scores for the next token,
+    // after the last token only or after every token.
+    virtual std::vector<float> forward(const std::vector<int>& tokens, bool all_scores) = 0;
+
+    const Config config;
+    const int max_tokens;
+    int length = 0;         // tokens in the KV cache
+};
+
+// engine MODEL --prompt 1,2,3 [--count 60] [--chunk 0] [--ignore-eos 0] [--scores FILE]
+struct Options {
+    std::string model;
+    std::vector<int> prompt;
+    std::map<std::string, std::string> values = {
+        {"--prompt", ""},       // token numbers with commas between them
+        {"--count", "60"},      // how many tokens to write
+        {"--chunk", "0"},       // read the prompt in pieces of this size, 0: all at once
+        {"--ignore-eos", "0"},  // 1: go on after the end of the answer (for benchmarks)
+        {"--scores", ""},       // save the scores after every prompt token in this file
+    };
+
+    Options(int argc, char** argv, const std::map<std::string, std::string>& extra) {
+        values.insert(extra.begin(), extra.end());
+        if (argc < 2) fail("usage: " + std::string(argv[0]) + " MODEL --prompt 1,2,3");
+        model = argv[1];
+        for (int i = 2; i < argc; i += 2) {
+            if (!values.count(argv[i])) fail("unknown option " + std::string(argv[i]));
+            if (i + 1 == argc) fail(std::string(argv[i]) + " needs a value");
+            values[argv[i]] = argv[i + 1];
+        }
+        std::stringstream list(values["--prompt"]);
+        for (std::string item; std::getline(list, item, ',');) prompt.push_back(to_int(item));
+        if (prompt.empty()) fail("--prompt needs at least one token");
+    }
+
+    const std::string& operator[](const std::string& name) const { return values.at(name); }
+    int number(const std::string& name) const { return to_int(values.at(name)); }
+    int max_tokens() const { return int(prompt.size()) + std::max(0, number("--count")); }
+
+private:
+    static int to_int(const std::string& text) {
+        char* end;
+        const long value = std::strtol(text.c_str(), &end, 10);
+        if (text.empty() || *end) fail("'" + text + "' is not a number");
+        return int(value);
+    }
+};
+
+inline void run(Engine& engine, const Options& options) {
+    using Clock = std::chrono::steady_clock;
+    auto seconds = [](Clock::time_point a, Clock::time_point b) {
+        return std::chrono::duration<double>(b - a).count();
+    };
+    for (int token : options.prompt)
+        if (token < 0 || token >= engine.config.vocab) fail("the prompt has an unknown token");
+
+    // Read the prompt.
+    const int size = int(options.prompt.size()), vocab = engine.config.vocab;
+    const int chunk = options.number("--chunk") > 0 ? options.number("--chunk") : size;
+    const bool save = !options["--scores"].empty();
+    std::vector<float> scores, saved;
+    const auto start = Clock::now();
+    for (int i = 0; i < size; i += chunk) {
+        const auto first = options.prompt.begin() + i;
+        scores = engine.forward({first, first + std::min(chunk, size - i)}, save);
+        if (save) saved.insert(saved.end(), scores.begin(), scores.end());
+    }
+    const auto middle = Clock::now();
+
+    // Write the answer.
+    int written = 0;
+    for (; written < options.number("--count"); ++written) {
+        const auto last = scores.end() - vocab;
+        const int token = int(std::max_element(last, scores.end()) - last);
+        if (engine.config.ends_answer(token) && !options.number("--ignore-eos")) break;
+        std::printf("%d\n", token);
+        std::fflush(stdout);
+        scores = engine.forward({token}, false);
+    }
+    const auto end = Clock::now();
+
+    std::fprintf(stderr, "prompt: %d tokens, %.1f tokens per second\n", size, size / seconds(start, middle));
+    if (written) std::fprintf(stderr, "answer: %d tokens, %.1f tokens per second\n",
+                              written, written / seconds(middle, end));
+    if (save) {
+        FILE* file = std::fopen(options["--scores"].c_str(), "wb");
+        if (!file || std::fwrite(saved.data(), sizeof(float), saved.size(), file) != saved.size())
+            fail("cannot write " + options["--scores"]);
+        std::fclose(file);
+    }
+}

@@ -1,0 +1,33 @@
+{
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "cores": 4,
+  "runs": 3,
+  "memory_gb_per_s": 32.4,
+  "model_gb_bf16": 0.269,
+  "tokens_per_second": {
+    "NumPy": {
+      "reading": 388.1,
+      "writing": 21.9
+    },
+    "C++ plain": {
+      "reading": 13.6,
+      "writing": 4.8
+    },
+    "+ SIMD": {
+      "reading": 78.3,
+      "writing": 16.7
+    },
+    "+ tiles": {
+      "reading": 144.2,
+      "writing": 15.3
+    },
+    "+ all cores": {
+      "reading": 476.3,
+      "writing": 47.1
+    },
+    "+ bfloat16 weights": {
+      "reading": 397.2,
+      "writing": 53.4
+    }
+  }
+}
