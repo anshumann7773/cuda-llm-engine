@@ -22,10 +22,12 @@ public:
           gate_up_(numbers(max_new, 2 * config.hidden_dim)),
           hidden_(numbers(padded(max_new), config.hidden_dim)), scores_(numbers(std::max(texts, max_answers), config.vocab)),
           places_(max_new), best_(std::max(texts, max_answers)), texts_(texts),
-          processors_(count_processors()), one_launch_(one_launch), best_scores_(processors_),
-          best_tokens_(processors_), arrived_(std::vector<int>{0}), profiler(profile) {
+          processors_(count_processors()), one_launch_(one_launch),
+          split_mixed_(size_t(MAX_SPLIT) * config.heads * (config.head_dim() + 2)),
+          best_scores_(processors_), best_tokens_(processors_), arrived_(std::vector<int>{0}), profiler(profile) {
         packed_ = {};                       // the copy on the GPU is enough
-        if (std::max(config.dim, config.hidden_dim) > MAX_WIDTH) one_launch_ = false;
+        if (std::max({config.dim, config.hidden_dim, max_tokens}) > MAX_WIDTH || config.head_dim() > MAX_HEAD)
+            one_launch_ = false;
     }
 
     int next(int token) override {
@@ -166,15 +168,22 @@ private:
         return count;
     }
 
+    int pieces(int rows, int columns) const {
+        return rows_per_piece(rows, columns / Format::PER_WORD, processors_);
+    }
+
     // Computes everything for one token with a single launch, one block per processor.
     void launch_token(int token) {
         const TokenWork work{
             words_.data(), scales_.data(), norms_.data(), cos_.data(), sin_.data(), keys_.data(),
-            values_.data(), x_.data(), qkv_.data(), mixed_.data(), gate_up_.data(), scores_.data(),
-            attention_.data(), best_scores_.data(), best_tokens_.data(), arrived_.data(),
+            values_.data(), x_.data(), qkv_.data(), split_mixed_.data(), gate_up_.data(), scores_.data(),
+            best_scores_.data(), best_tokens_.data(), arrived_.data(),
             config.layers, config.dim, config.hidden_dim, config.vocab, config.norm_eps,
             bool(config.tied),
-            {config.heads, config.kv_heads, config.head_dim(), 1, length, max_tokens}};
+            {config.heads, config.kv_heads, config.head_dim(), 1, length, max_tokens},
+            {pieces(qkv_width(), config.dim), pieces(config.dim, config.dim),
+             pieces(2 * config.hidden_dim, config.dim), pieces(config.dim, config.hidden_dim),
+             pieces(config.vocab, config.dim)}};
         arrived_.upload({0});
         compute_token<Format><<<processors_, TOKEN_THREADS>>>(work, token, 0);
         ++length;
@@ -246,7 +255,7 @@ private:
 
     const int processors_;
     bool one_launch_;
-    GpuArray<float> best_scores_;
+    GpuArray<float> split_mixed_, best_scores_;
     GpuArray<int> best_tokens_, arrived_;
 
 public:

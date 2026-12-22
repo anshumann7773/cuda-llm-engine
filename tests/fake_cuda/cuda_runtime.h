@@ -39,7 +39,8 @@ struct dim3 {
 inline thread_local dim3 blockIdx, threadIdx, blockDim, gridDim;
 
 namespace fake {
-constexpr int PROCESSORS = 4;
+inline const char* wanted = std::getenv("FAKE_CUDA_PROCESSORS");
+inline const int PROCESSORS = wanted ? std::atoi(wanted) : 4;
 struct Fiber {
     ucontext_t context;
     std::vector<char> stack = std::vector<char>(32 * 1024);
@@ -97,6 +98,19 @@ void launch(dim3 grid, dim3 block, Kernel kernel, Args... args) {
 }  // namespace fake
 
 inline void __syncthreads() { swapcontext(&fake::current->context, &fake::scheduler); }
+
+using std::min;                         // CUDA has its own for GPU code
+using std::max;
+// Swaps numbers inside a warp. Here all threads of the block have to call it together.
+template <class T>
+T __shfl_xor_sync(unsigned, T mine, unsigned distance) {
+    static thread_local T slots[1024];
+    slots[threadIdx.x] = mine;
+    __syncthreads();
+    mine = slots[threadIdx.x ^ distance];
+    __syncthreads();
+    return mine;
+}
 
 inline void __threadfence() { __atomic_thread_fence(__ATOMIC_SEQ_CST); }
 inline int atomicAdd(int* p, int x) { return __atomic_fetch_add(p, x, __ATOMIC_SEQ_CST); }

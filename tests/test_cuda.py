@@ -88,3 +88,5 @@ def test_same_scores_as_the_reference(model, tmp_path, kind, name, options, chun
     if kind == "fake":                  # the stand-in can run all threads backwards
         np.testing.assert_array_equal(result, scores(FAKE_CUDA_REVERSE="1"),
                                       "the result depends on the thread order")
+    if kind == "fake" and "--launches one" in options:      # enough to split the attention heads
+        np.testing.assert_allclose(scores(FAKE_CUDA_PROCESSORS="26"), expected, atol=2e-4)

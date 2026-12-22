@@ -15,18 +15,19 @@ It runs [SmolLM2](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct), a
 | 5. Comparison | against PyTorch on the same GPU, and against the limit of the memory | done |
 | 6. Many users | answers up to 128 users at once, new ones join while others are being answered | done |
 | 7. Guessing ahead | a small model guesses tokens, a 12 times larger one checks them together | done |
+| 8. The lost time | a profiler and a clock inside the kernel show what to fix, 24% faster | done |
 
 ## Results
 
 ![Writing speed of each version and of PyTorch on a Tesla T4](docs/speed.svg)
 
-On the same Tesla T4, this engine writes **1.6 times as fast as PyTorch's compiled mode** with 16-bit weights, and 2 times as fast with INT8 weights. PyTorch without compiling reaches 27 tokens per second. [What this comparison does and does not show](docs/05-against-pytorch.md)
+On the same Tesla T4, this engine writes **1.9 times as fast as PyTorch's compiled mode** with 16-bit weights, and 2.5 times as fast with INT8 weights. PyTorch without compiling reaches 30 tokens per second. [What this comparison does and does not show](docs/05-against-pytorch.md)
 
-**Many users at once:** with 128 users, the same T4 writes 3,147 tokens per second in total, almost 9 times as many as the same program answering them one by one, and about 6 times as many as the fastest version for one user. Every answer stays the same. [How it works](docs/06-many-users-at-once.md)
+**Many users at once:** with 128 users, the same T4 writes 3,147 tokens per second in total, almost 9 times as many as the same program answering them one by one, and about 5 times as many as the fastest version for one user. Every answer stays the same. [How it works](docs/06-many-users-at-once.md)
 
 ![Tokens per second for all users together](docs/users.svg)
 
-**Guessing ahead:** SmolLM2-1.7B writes 113 tokens per second, which is 80% of what the memory allows. When the small model guesses for it, it writes 130, and 165 if the answer repeats much of the question. The answers stay the same. [How it works](docs/07-guessing-ahead.md)
+**Guessing ahead:** SmolLM2-1.7B writes 113 tokens per second, which is 80% of what the memory allows. When the small model guesses for it, it writes 10 to 15% faster, and 38 to 48% faster if the answer repeats much of the question. The answers stay the same. [How it works](docs/07-guessing-ahead.md)
 
 One user, small model:
 
@@ -36,16 +37,17 @@ One user, small model:
 | C++ plain, 1 core | 14 | 4.8 |
 | C++ with SIMD, tiles, bfloat16 weights, 4 cores | 397 | 53 |
 | CUDA, weights stored by rows | 273 | 33 |
-| CUDA, weights stored by columns | 2,161 | 122 |
-| CUDA with faster kernels, bfloat16 weights, one launch per token | 11,035 | 417 |
-| **The same with INT8 weights** | **10,778** | **525** |
-| PyTorch 2.14, float16 | 6,531 | 26 |
-| PyTorch 2.14, float16, compiled for writing | | 268 |
+| CUDA, weights stored by columns | 2,141 | 122 |
+| CUDA with faster kernels, bfloat16 weights, one launch per token | 11,839 | 495 |
+| **The same with INT8 weights** | **11,338** | **650** |
+| PyTorch 2.14, float16 | 6,517 | 27 |
+| PyTorch 2.14, float16, compiled for writing | | 257 |
 
 SmolLM2-135M, median of 3 runs. CPU: a cloud machine with 4 cores of an Intel Xeon at 2.1 GHz. GPU: Tesla T4 in Google Colab.
 
 - [What each CPU step brings, and why memory sets the limit](docs/02-the-cpp-engine.md)
 - [Why the order of the weights matters so much on a GPU](docs/03-the-first-cuda-version.md#rows-or-columns)
+- [Where the rest of the time went, and how I found it](docs/08-finding-the-lost-time.md)
 - [How the fast version got 4 times faster](docs/04-the-fast-cuda-version.md), and what INT8 costs: perplexity 16.16 instead of 16.11
 
 ## Run it

@@ -7,7 +7,10 @@
 
 __global__ void only_barriers(int* arrived, int count) {
     int goal = 0;
-    for (int i = 0; i < count; ++i) global_barrier(arrived, goal);
+    for (int i = 0; i < count; ++i) {
+        arrive(arrived, goal);
+        wait_for_all(arrived, goal);
+    }
 }
 
 int main() {

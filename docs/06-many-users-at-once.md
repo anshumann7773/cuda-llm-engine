@@ -16,7 +16,7 @@ With one user, the GPU spends most of its time waiting. A step for 64 tokens tak
 
 ![Tokens per second for all users together](users.svg)
 
-That is **almost 9 times** as much as the same program with one slot. The kernel with one launch per token from part 4 is faster for a single user. Against that one, I estimate about 6 times. The price is that each user gets their answer more slowly, but 22 ms per token is still much faster than anyone reads.
+That is **almost 9 times** as much as the same program with one slot. The kernel with one launch per token from part 4 is faster for a single user. Against that one, I estimate about 5 times (650 tokens per second after [part 8](08-finding-the-lost-time.md)). The price is that each user gets their answer more slowly, but 22 ms per token is still much faster than anyone reads.
 
 Every one of the 128 answers was the same as when that user was alone.
 
