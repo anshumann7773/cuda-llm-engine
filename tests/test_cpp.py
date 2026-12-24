@@ -44,6 +44,7 @@ def test_same_scores_as_pytorch(model, expected, tmp_path, matmul, weights, chun
     (["--matmul", "magic"], "plain, simd or tiled"),
     (["--chunk", "two"], "not a number"),
     (["--prompt", "4294967297"], "too large"),
+    (["--count", "2147483647"], "too long"),
     (["--speed", "9"], "unknown option"),
 ])
 def test_wrong_options_are_explained(model, options, message):

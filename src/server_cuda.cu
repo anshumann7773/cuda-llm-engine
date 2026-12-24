@@ -24,6 +24,7 @@ std::vector<Request> read_requests(const std::string& path, const Config& config
             if (token < 0 || token >= config.vocab) fail("a prompt has an unknown token");
             request.prompt.push_back(token);
         }
+        if (!numbers.eof()) fail("a request is not readable: " + line);
         if (request.prompt.empty() || request.count < 1) fail("a request needs a prompt and a count above 0");
         requests.push_back(request);
     }
@@ -58,10 +59,10 @@ void serve(const ModelFile& file, const Options& options) {
     std::vector<Request> requests = read_requests(options["--requests"], file.config);
     const int slots = options.number("--slots"), budget = options.number("--budget");
     if (slots < 1 || budget < 1) fail("--slots and --budget have to be at least 1");
-    size_t longest = 0;
-    for (const Request& r : requests) longest = std::max(longest, r.prompt.size() + r.count);
+    int longest = 0;
+    for (const Request& r : requests) longest = std::max(longest, text_length(r.prompt.size(), r.count));
 
-    FastEngine<Format> engine(file, int(longest), std::max(budget, slots), false,
+    FastEngine<Format> engine(file, longest, std::max(budget, slots), false,
                               options.number("--profile"), slots);
     Scheduler scheduler(requests, slots, budget, options["--batching"] == "continuous", file.config,
                         options.number("--ignore-eos"));

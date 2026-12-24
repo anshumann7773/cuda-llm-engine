@@ -27,6 +27,16 @@ def bad_model(model, tmp_path_factory):      # noqa: F811
     return path
 
 
+@pytest.mark.parametrize("draft", ["none", "lookup", "same model"])
+@pytest.mark.parametrize("kind", ["fake", "gpu"])
+def test_the_shortest_text(model, kind, draft):      # noqa: F811
+    program = find_program(kind, "speculate_cuda")
+    result = subprocess.run([program, model, "--prompt", "5", "--count", "1", "--weights", "f32", "--ignore-eos", "1",
+                             "--draft", model if draft == "same model" else draft], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    assert [int(result.stdout)] == answer_alone([5], 1)
+
+
 @pytest.mark.parametrize("ahead", [1, 5])
 @pytest.mark.parametrize("draft", ["none", "lookup", "same model", "bad model"])
 @pytest.mark.parametrize("kind", ["fake", "gpu"])

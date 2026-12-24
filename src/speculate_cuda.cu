@@ -17,7 +17,9 @@ void write(const ModelFile& file, const Options& options, const std::vector<std:
     if (ahead < 1) fail("--ahead has to be at least 1");
     size_t longest = 0;
     for (const auto& prompt : prompts) longest = std::max(longest, prompt.size());
-    const int max_new = std::max(int(longest), ahead + 1), max_tokens = int(longest) + std::max(count, 1);
+    // The first launches below need room for 5 tokens, also if the texts are shorter.
+    const int max_tokens = std::max(5, text_length(longest, std::max(count, 1)));
+    const int max_new = std::max(int(longest), text_length(1, ahead));
 
     FastEngine<Format> engine(file, max_tokens, max_new, true, options.number("--profile"), 1, ahead + 1);
     std::unique_ptr<Guesser> guesser;

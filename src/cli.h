@@ -29,7 +29,22 @@ public:
     const Config config;
     const int max_tokens;
     int length = 0;         // tokens in the KV cache
+
+protected:
+    // Has to be called before new tokens go into the cache. Writing behind its end would
+    // damage other data without any message.
+    void check_room(int new_tokens) const {
+        if (length + new_tokens > max_tokens)
+            fail("the text is longer than the " + std::to_string(max_tokens) + " tokens that fit in the cache");
+    }
 };
+
+// How much room a text needs in the cache, as an int, which the engines count with.
+inline int text_length(size_t prompt, int count) {
+    const size_t length = prompt + size_t(std::max(0, count));
+    if (length > 1 << 20) fail("a text of " + std::to_string(length) + " tokens is too long");
+    return int(length);
+}
 
 // program MODEL --option value ..., for example
 // engine MODEL --prompt 1,2,3 [--count 60] [--chunk 0] [--ignore-eos 0] [--scores FILE]
@@ -72,7 +87,7 @@ struct Options {
 
     const std::string& operator[](const std::string& name) const { return values.at(name); }
     int number(const std::string& name) const { return to_int(values.at(name)); }
-    int max_tokens() const { return int(prompt.size()) + std::max(0, number("--count")); }
+    int max_tokens() const { return text_length(prompt.size(), number("--count")); }
 
 private:
     static int to_int(const std::string& text) {

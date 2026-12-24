@@ -43,3 +43,17 @@ def test_same_answers_as_alone(model, users, kind, slots, budget, batching):    
              "--batching", batching, "--weights", "f32", "--ignore-eos", "1"],
             check=True, capture_output=True, text=True, env={**os.environ, **env}).stdout
         assert [[int(t) for t in line.split(",")] for line in output.splitlines()] == expected
+
+
+@pytest.mark.parametrize("kind", ["fake", "gpu"])
+@pytest.mark.parametrize("line,message", [
+    ("0 5 1,2,x,4", "not readable"),
+    ("0 5 1,2,999", "unknown token"),
+    ("0 0 1,2", "count above 0"),
+    ("0 2147483647 1,2", "too long"),
+])
+def test_wrong_requests_are_explained(model, tmp_path, kind, line, message):      # noqa: F811
+    program = find_program(kind, "server_cuda")
+    (tmp_path / "requests").write_text(line + "\n")
+    result = subprocess.run([program, model, "--requests", tmp_path / "requests"], capture_output=True, text=True)
+    assert result.returncode == 1 and message in result.stderr

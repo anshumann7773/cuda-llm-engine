@@ -46,6 +46,8 @@ The arithmetic is the same and only the order of the numbers in memory changes. 
 | by columns | **2,221** | **123** |
 | Gain | 8.1× | 3.7× |
 
+*(The numbers in the README come from a later run and differ a little.)*
+
 On a CPU, rows were the right choice, because there one core reads a whole row by itself.
 
 ## How far is it from the limit?

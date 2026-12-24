@@ -35,6 +35,12 @@ def load_config(folder):
         raise ValueError(f"only Llama models are supported, not {raw['model_type']}")
     if raw.get("rope_scaling"):
         raise ValueError("this model uses rope_scaling, which is not supported")
+    # Other settings would change the calculation, and the answers would be wrong without any message.
+    head_dim = raw["hidden_size"] // raw["num_attention_heads"]
+    for name, supported in (("hidden_act", "silu"), ("attention_bias", False), ("mlp_bias", False),
+                            ("head_dim", head_dim)):
+        if raw.get(name, supported) not in (supported, None):
+            raise ValueError(f"only models with {name} = {supported} are supported, not {raw[name]}")
     eos = raw["eos_token_id"]
     return Config(
         dim=raw["hidden_size"],

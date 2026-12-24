@@ -63,7 +63,8 @@ def main():
     prompt = tokenizer.encode(CHAT.format(prompt=args.prompt)).ids
 
     if args.engine == "numpy":
-        tokens = generate(Model(folder), prompt, args.tokens)
+        model = Model(folder, max_tokens=len(prompt) + max(0, args.tokens))
+        tokens = generate(model, prompt, args.tokens)
     else:
         target = "cpu" if args.engine == "cpp" else "cuda"
         name = {"cpp": "engine_cpu", "cuda": "engine_cuda", "cuda-fast": "engine_cuda_fast"}[args.engine]

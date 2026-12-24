@@ -55,7 +55,7 @@ My first version of it gave each thread one result. It then had to load two numb
 - **bfloat16** loses nothing, because the model was published in this format.
 - **INT8** stores each weight as a whole number from -127 to 127, and one scale per row. The scale is the largest weight of the row divided by 127.
 
-INT8 does lose accuracy. [check_int8.py](../tools/check_int8.py) measures how much, on 5,584 tokens of documentation and licence text:
+INT8 does lose accuracy. [check_int8.py](../tools/check_int8.py) measures how much, on 5,584 tokens of documentation and licence text. (Without a text of your own, it reads [part 1](01-how-a-language-model-runs.md). That is short, so the two values are even closer: 17.10 and 17.08.)
 
 | | Original | INT8 |
 |---|---|---|
@@ -83,7 +83,7 @@ That is the same share as the first version had, but of a limit that is 4 times 
 ## How it is checked
 
 - All versions match the reference on a T4 and on the CPU stand-in for CUDA, also with the threads in reverse order.
-- The stand-in now runs 4 blocks at the same time, because the barrier needs that.
+- The stand-in now runs 4 blocks at the same time, because the barrier needs that. Another test runs 26, so that the attention heads get split ([part 8](08-finding-the-lost-time.md)).
 - On the benchmark prompt, all six versions wrote exactly the same 200 tokens.
 
 ## Test yourself

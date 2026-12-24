@@ -22,6 +22,7 @@ public:
 
     std::vector<float> forward(const std::vector<int>& tokens, bool all_scores) override {
         const int n = int(tokens.size()), dim = config.dim;
+        check_room(n);
         profiler.start();
         tokens_.upload(tokens);
         embed<<<blocks_for(numbers(n, dim), THREADS), THREADS>>>(

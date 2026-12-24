@@ -39,7 +39,8 @@ def build_fake(name):
                       (ROOT / "src" / source).read_text())
         assert "<<<" not in code
         (folder / source.replace(".cu", ".cpp")).write_text(code)
-    subprocess.run(["g++", "-O2", "-std=c++17", "-fopenmp", f"-I{ROOT}/tests/fake_cuda", f"-I{ROOT}/src",
+    # Ubuntu's extra checks (_FORTIFY_SOURCE) do not allow the jumps between threads.
+    subprocess.run(["g++", "-O2", "-U_FORTIFY_SOURCE", "-std=c++17", "-fopenmp", f"-I{ROOT}/tests/fake_cuda", f"-I{ROOT}/src",
                     folder / f"{name}.cpp", "-o", folder / name], check=True)
     return folder / name
 

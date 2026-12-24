@@ -47,6 +47,7 @@ public:
             return scores_.download(config.vocab);
         }
         const int n = int(tokens.size());
+        check_room(n);
         profiler.start();
         run_layers(tokens, nullptr);
         length += n;
@@ -66,6 +67,7 @@ public:
 
     // Reads new tokens of one text. Returns the best next token after each of them.
     std::vector<int> check(const std::vector<int>& tokens) {
+        check_room(int(tokens.size()));
         std::vector<Place> places;
         for (size_t t = 0; t < tokens.size(); ++t) places.push_back({0, length + int(t)});
         length += int(tokens.size());
@@ -174,6 +176,7 @@ private:
 
     // Computes everything for one token with a single launch, one block per processor.
     void launch_token(int token) {
+        check_room(1);
         const TokenWork work{
             words_.data(), scales_.data(), norms_.data(), cos_.data(), sin_.data(), keys_.data(),
             values_.data(), x_.data(), qkv_.data(), split_mixed_.data(), gate_up_.data(), scores_.data(),

@@ -12,6 +12,7 @@
 // also wait for each other. Needs -fopenmp.
 #pragma once
 #include <sched.h>
+#include <setjmp.h>
 #include <ucontext.h>
 
 #include <chrono>
@@ -42,18 +43,33 @@ namespace fake {
 inline const char* wanted = std::getenv("FAKE_CUDA_PROCESSORS");
 inline const int PROCESSORS = wanted ? std::atoi(wanted) : 4;
 struct Fiber {
-    ucontext_t context;
+    ucontext_t start;                   // only for the first switch to this fiber
+    jmp_buf paused;                     // for all later ones
     std::vector<char> stack = std::vector<char>(32 * 1024);
-    bool done;
+    bool started, done;
 };
 inline thread_local std::vector<Fiber> fibers;
-inline thread_local ucontext_t scheduler;
+inline thread_local jmp_buf scheduler;
 inline thread_local Fiber* current;
 inline std::function<void()> body;
 
 inline void fiber_main() {
     body();
     current->done = true;
+    _longjmp(scheduler, 1);
+}
+
+// swapcontext() would do the same, but it calls the operating system every time.
+// Switching with setjmp and longjmp does not, which makes the tests much faster.
+inline void resume(Fiber& fiber) {
+    current = &fiber;
+    if (_setjmp(scheduler)) return;     // the fiber paused or finished
+    if (fiber.started) _longjmp(fiber.paused, 1);
+    fiber.started = true;
+    setcontext(&fiber.start);
+}
+inline void pause() {
+    if (!_setjmp(current->paused)) _longjmp(scheduler, 1);
 }
 
 // Runs all threads of one block, from barrier to barrier.
@@ -61,22 +77,21 @@ inline void run_block(unsigned threads, bool reverse) {
     if (fibers.size() < threads) fibers.resize(threads);
     for (unsigned t = 0; t < threads; ++t) {
         Fiber& fiber = fibers[t];
-        getcontext(&fiber.context);
-        fiber.context.uc_stack.ss_sp = fiber.stack.data();
-        fiber.context.uc_stack.ss_size = fiber.stack.size();
-        fiber.context.uc_link = &scheduler;
-        fiber.done = false;
-        makecontext(&fiber.context, fiber_main, 0);
+        getcontext(&fiber.start);
+        fiber.start.uc_stack.ss_sp = fiber.stack.data();
+        fiber.start.uc_stack.ss_size = fiber.stack.size();
+        fiber.start.uc_link = nullptr;
+        fiber.started = fiber.done = false;
+        makecontext(&fiber.start, fiber_main, 0);
     }
     for (bool running = true; running;) {
         running = false;
         for (unsigned k = 0; k < threads; ++k) {
             const unsigned t = reverse ? threads - 1 - k : k;
             if (fibers[t].done) continue;
-            current = &fibers[t];
             threadIdx = dim3(t % blockDim.x, t / blockDim.x, 0);
-            swapcontext(&scheduler, &current->context);
-            running |= !current->done;
+            resume(fibers[t]);
+            running |= !fibers[t].done;
         }
     }
 }
@@ -97,7 +112,7 @@ void launch(dim3 grid, dim3 block, Kernel kernel, Args... args) {
 }
 }  // namespace fake
 
-inline void __syncthreads() { swapcontext(&fake::current->context, &fake::scheduler); }
+inline void __syncthreads() { fake::pause(); }
 
 using std::min;                         // CUDA has its own for GPU code
 using std::max;

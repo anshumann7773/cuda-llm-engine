@@ -32,6 +32,7 @@ public:
 
     std::vector<float> forward(const std::vector<int>& tokens, bool all_scores) override {
         const int n = int(tokens.size()), dim = config.dim;
+        check_room(n);
         std::vector<float> x(size_t(n) * dim), y(x.size()), normed(x.size());
         for (int t = 0; t < n; ++t) {
             const W* row = table(file_.embedding) + size_t(tokens[t]) * dim;
