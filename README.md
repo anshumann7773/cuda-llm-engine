@@ -107,3 +107,5 @@ benchmark_pytorch.py measures PyTorch in the same way
 docs/                explanations in simple words, with questions
 tests/  tools/  results/  notebooks/
 ```
+
+I built this project with the help of an AI coding assistant.
