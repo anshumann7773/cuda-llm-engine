@@ -21,7 +21,7 @@ It runs [SmolLM2](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct), a
 
 ![Writing speed of each version and of PyTorch on a Tesla T4](docs/speed.svg)
 
-On the same Tesla T4, this engine writes **1.9 times as fast as PyTorch's compiled mode** with 16-bit weights, and 2.5 times as fast with INT8 weights. PyTorch without compiling reaches 30 tokens per second. [What this comparison does and does not show](docs/05-against-pytorch.md)
+On the same Tesla T4, this engine writes **1.9 times as fast as PyTorch's compiled mode** with 16-bit weights, and 2.5 times as fast with INT8 weights. Without compiling, PyTorch writes 27 tokens per second with 16-bit weights. [What this comparison does and does not show](docs/05-against-pytorch.md)
 
 **Many users at once:** with 128 users, the same T4 writes 3,147 tokens per second in total, almost 9 times as many as the same program answering them one by one, and about 5 times as many as the fastest version for one user. Every answer stays the same. [How it works](docs/06-many-users-at-once.md)
 
