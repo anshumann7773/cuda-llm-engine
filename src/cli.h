@@ -79,6 +79,7 @@ private:
         char* end;
         const long value = std::strtol(text.c_str(), &end, 10);
         if (text.empty() || *end) fail("'" + text + "' is not a number");
+        if (value != int(value)) fail(text + " is too large");
         return int(value);
     }
 };

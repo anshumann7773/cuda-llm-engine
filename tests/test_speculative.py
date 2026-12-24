@@ -1,5 +1,4 @@
 """Guesses may only change the speed, never the answer."""
-import os
 import subprocess
 
 import numpy as np

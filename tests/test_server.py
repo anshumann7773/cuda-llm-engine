@@ -3,7 +3,6 @@ import os
 import random
 import subprocess
 
-import numpy as np
 import pytest
 
 from engine.model import Model

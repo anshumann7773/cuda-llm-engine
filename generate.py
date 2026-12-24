@@ -35,6 +35,19 @@ def generate_with(program, model, tokens, count):
         raise RuntimeError(messages.strip())
 
 
+def pieces(tokenizer, tokens, answer):
+    """Yields the text of the tokens bit by bit and adds the tokens to `answer`."""
+    text = shown = ""
+    for token in tokens:
+        answer.append(token)
+        text = tokenizer.decode(answer)
+        if not text.endswith("\ufffd"):     # wait for the rest of a split character
+            yield text[len(shown):]
+            shown = text
+    if text != shown:                       # the answer ends in the middle of a character
+        yield text[len(shown):]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("prompt")
@@ -61,14 +74,10 @@ def main():
             parser.error(f"no model.bin. Run: python tools/export_model.py {folder}")
         tokens = generate_with(program, folder / "model.bin", prompt, args.tokens)
 
-    answer, shown = [], ""
+    answer = []
     start = time.perf_counter()
-    for token in tokens:
-        answer.append(token)
-        text = tokenizer.decode(answer)
-        if not text.endswith("\ufffd"):     # wait for the rest of a split character
-            print(text[len(shown):], end="", flush=True)
-            shown = text
+    for piece in pieces(tokenizer, tokens, answer):
+        print(piece, end="", flush=True)
     seconds = time.perf_counter() - start
     print(f"\n\n{len(answer)} tokens in {seconds:.1f} s, loading included")
 
