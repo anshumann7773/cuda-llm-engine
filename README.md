@@ -65,6 +65,8 @@ python benchmark.py                                                 # about a mi
 
 **On a free GPU:** open [notebooks/colab.ipynb](https://colab.research.google.com/github/anshumann7773/cuda-llm-engine/blob/main/notebooks/colab.ipynb) in Colab, choose a T4 runtime, then *Runtime > Run all*. On your own NVIDIA GPU, use `make cuda` and `--engine cuda` or `--engine cuda-fast`.
 
+![The C++ engine answers a question on 4 CPU cores](docs/answer.png)
+
 `python -m pytest` checks everything and needs no download.
 
 ## How it is tested
