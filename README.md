@@ -110,4 +110,4 @@ docs/                explanations in simple words, with questions
 tests/  tools/  results/  notebooks/
 ```
 
-I built this project with the help of an AI coding assistant.
+Built with help from AI tools.
