@@ -1,4 +1,4 @@
-"""Checks each function in engine/ops.py against numbers worked out by hand."""
+"""Checks each function in engine/ops.py against small examples with known results."""
 import numpy as np
 
 from engine.ops import apply_rope, rms_norm, softmax

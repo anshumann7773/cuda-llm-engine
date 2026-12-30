@@ -71,7 +71,7 @@ python benchmark.py                                                 # about a mi
 
 ## How it is tested
 
-- Each function in `engine/ops.py` is checked against numbers worked out by hand.
+- Each function in `engine/ops.py` is checked against small examples with known results.
 - The whole engine is checked against PyTorch's answers for a tiny model with random weights, which is included in `tests/data`.
 - Reading a text in one go and token by token has to give the same scores, which tests the KV cache.
 - Every version of the C++ and CUDA engines has to match PyTorch's answers too.
